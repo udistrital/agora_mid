@@ -51,7 +51,8 @@ func TestRegistroCuentaBancariaJSON(t *testing.T) {
 	}
 	if registro.ContactoPago.TipoCanalContactoId != 2 ||
 		registro.ContactoPago.ValorEspecifico != "pagos@example.test" ||
-		registro.ContactoPago.NombreContacto != "Contacto de prueba" ||
+		registro.ContactoPago.NombreContacto == nil ||
+		*registro.ContactoPago.NombreContacto != "Contacto de prueba" ||
 		registro.ContactoPago.Extension != nil {
 		t.Errorf("ContactoPago deserializado incorrectamente: %+v", registro.ContactoPago)
 	}
@@ -68,11 +69,10 @@ func TestRegistroCuentaBancariaJSON(t *testing.T) {
 		`"TipoCuentaId"`,
 		`"NumeroCuenta":"000123456789"`,
 		`"MontoCapitalAutorizado"`,
-		`"ContactoId":null`,
+		`"ContactoId":31`,
 		`"TipoCanalContactoId"`,
 		`"ValorEspecifico"`,
 		`"NombreContacto"`,
-		`"Extension":null`,
 	} {
 		if !strings.Contains(jsonSalida, campo) {
 			t.Errorf("la serialización no contiene %s: %s", campo, jsonSalida)

@@ -92,7 +92,24 @@ func main() {
 	)
 	controllers.ConfigurarTerceroWriteService(terceroWriteService)
 	controllers.ConfigurarTerceroJuridicoWriteService(terceroWriteService)
-	controllers.ConfigurarCuentaBancariaWriter(services.CuentaBancariaService{})
+	cuentaBancaria := services.NewCuentaBancariaService(
+		catalogos,
+		parametros,
+		services.CuentaBancariaConfig{
+			TipoParametroEntidadBancaria: os.Getenv("MID_TIPO_PARAMETRO_ENTIDAD_BANCARIA"),
+			TipoParametroTipoCuenta:      os.Getenv("MID_TIPO_PARAMETRO_TIPO_CUENTA"),
+			TipoParametroCanalContacto:   os.Getenv("MID_TIPO_PARAMETRO_CANAL_CONTACTO"),
+			CodigoCanalContactoPago:      os.Getenv("MID_CODIGO_CANAL_CONTACTO_PAGO"),
+			PropositoContactoPago:        os.Getenv("MID_PROPOSITO_CONTACTO_PAGO"),
+			GrupoProveedorNatural:        os.Getenv("MID_GRUPO_PROVEEDOR_NATURAL"),
+			GrupoProveedorJuridico:       os.Getenv("MID_GRUPO_PROVEEDOR_JURIDICO"),
+			TipoProveedorNatural:         enteroEnvODefecto("MID_TIPO_PROVEEDOR_NATURAL", 1),
+			TipoProveedorJuridico:        enteroEnvODefecto("MID_TIPO_PROVEEDOR_JURIDICO", 2),
+			TipoContribuyenteNatural:     ids.TipoContribuyenteNatural.Valor,
+			TipoContribuyenteJuridica:    ids.TipoContribuyenteJuridica.Valor,
+		},
+	)
+	controllers.ConfigurarCuentaBancariaWriter(cuentaBancaria)
 
 	caracterizacionNatural := services.NewCaracterizacionNaturalService(
 		catalogos,

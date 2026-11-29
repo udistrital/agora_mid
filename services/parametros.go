@@ -12,9 +12,10 @@ import (
 	"github.com/udistrital/agora_mid/clients"
 )
 
-// parametroCache guarda el estado y el tipo de un parámetro.
+// parametroCache guarda el estado, el código y el tipo de un parámetro.
 type parametroCache struct {
 	existe bool
+	codigo string
 	tipo   string
 	tipoID int64
 	expira time.Time
@@ -148,6 +149,7 @@ func (s ParametrosService) obtener(
 		return parametroCache{}, false, err
 	}
 	activo, _ := registro["Activo"].(bool)
+	codigo, _ := registro["CodigoAbreviacion"].(string)
 	tipo := ""
 	var tipoID int64
 	if tipoParametro, ok := registro["TipoParametroId"].(map[string]any); ok {
@@ -156,12 +158,29 @@ func (s ParametrosService) obtener(
 	}
 	entrada := parametroCache{
 		existe: activo,
+		codigo: strings.TrimSpace(codigo),
 		tipo:   strings.TrimSpace(tipo),
 		tipoID: tipoID,
 		expira: s.reloj().Add(s.ttlPositivo),
 	}
 	s.cache.Store(clave, entrada)
 	return entrada, true, nil
+}
+
+// ParametroPorID devuelve el código de un parámetro y si está activo. Se usa
+// para completar la respuesta del dominio 3 cuando el cliente envía solo Ids.
+func (s ParametrosService) ParametroPorID(
+	ctx context.Context,
+	id int64,
+) (codigo string, existe bool, err error) {
+	param, ok, err := s.obtener(ctx, id)
+	if err != nil {
+		return "", false, err
+	}
+	if !ok {
+		return "", false, nil
+	}
+	return param.codigo, param.existe, nil
 }
 
 func (s ParametrosService) codigoTipo(ctx context.Context, id int64) (string, error) {
