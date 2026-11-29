@@ -58,11 +58,6 @@ pagos ni los documentos (gestor documental).
   },
   "InfoComplementariaTercero": [
     {
-      "CodigoInfoComplementaria": "TIPO_CONF_CUENTA",
-      "CodigoGrupoInfoComplementaria": "PROVEEDOR_JURIDICO",
-      "Dato": "INDIVIDUAL_PRINCIPAL"
-    },
-    {
       "CodigoInfoComplementaria": "CALIDAD_GRAN_CONTRIB",
       "CodigoGrupoInfoComplementaria": "PROVEEDOR_JURIDICO",
       "Dato": "NO"
@@ -381,9 +376,10 @@ tipos de entidad legal (`SAS`, `SOC_LTDA`, `SOC_ANONIMA`, `EMP_UNIPERSONAL`,
 Los Ids SHALL validarse contra el mismo tipo. Si llegan Id y código, SHALL
 coincidir. Un código inexistente o inactivo SHALL responder `400`.
 
-`TIPO_CONF_CUENTA` NO SHALL usarse para `TipoConformacionId`: la modalidad de la
-cuenta (Individual/Conjunta/Consorcio) se guarda aparte en
-`InfoComplementariaTercero`.
+`TIPO_CONF_CUENTA` NO SHALL usarse en el dominio 2. La modalidad de la cuenta
+(Individual/Conjunta/Consorcio) se administra en el dominio 3 con el campo
+`TipoConformacionCuenta`. Si llega en `InfoComplementariaTercero` del dominio 2,
+el MID SHALL responder `400`.
 
 #### Scenario: Tipo legal por código
 
@@ -490,21 +486,15 @@ El MID SHALL resolver los siguientes códigos dentro del grupo
 | `SITIO_WEB` | Sitio web corporativo | string http/https |
 | `ACTIVIDAD_PRINCIPAL` | Actividad económica principal | Id CIIU |
 | `CARGO_REPRESENTANTE` | Cargo del representante | Id `Grupo_5` (generado por el MID) |
-| `TIPO_CONF_CUENTA` | Modalidad de la cuenta | `INDIVIDUAL_PRINCIPAL`, `CONJUNTA_MANCOMUNADA` o `CONSORCIO_UT` |
+| `TIPO_CONF_CUENTA` | Modalidad de la cuenta (dominio 3) | No se envía en dominio 2 |
 | `CALIDAD_GRAN_CONTRIB` | Calidad DIAN | `NO`, `SI_CALIFICADO` o `AUTORRETENEDOR` |
 
-`TIPO_CONF_CUENTA` y `CALIDAD_GRAN_CONTRIB` se validan contra esos conjuntos
-cerrados. `SITIO_WEB` SHALL ser una URL http/https. `ACTIVIDAD_PRINCIPAL` SHALL
-ser un CIIU activo.
+`CALIDAD_GRAN_CONTRIB` se valida contra ese conjunto cerrado. `SITIO_WEB` SHALL
+ser una URL http/https. `ACTIVIDAD_PRINCIPAL` SHALL ser un CIIU activo.
 
 #### Scenario: `SITIO_WEB` inválido
 
 - **WHEN** el valor no es una URL http/https
-- **THEN** el MID responde `400`
-
-#### Scenario: `TIPO_CONF_CUENTA` inválido
-
-- **WHEN** el valor no es una de las tres modalidades
 - **THEN** el MID responde `400`
 
 #### Scenario: `CALIDAD_GRAN_CONTRIB` inválida
@@ -657,6 +647,10 @@ claves obligatorias antes de mezclar.
 Cada llamada SHALL escribir solo las secciones que llegan. Los campos omitidos
 SHALL NOT borrarse ni sobrescribirse. Los objetos `Dato` SHALL mezclarse por
 clave; los escalares SHALL reemplazarse.
+
+La baja lógica de `Contacto`, `ActividadEconomicaProveedor` y `PerfilProveedor`
+SHALL hacerse con `Activo:false` y el `Id` del registro. No SHALL borrarse la
+fila.
 
 `ProveedorJuridico` y `Representante` son la excepción: si llegan, se validan
 completos. Para actualizar solo un campo de esas secciones, el cliente SHALL
@@ -824,7 +818,8 @@ primera escritura.
 - `ProveedorJuridico.TipoConformacionId` corresponde a los 23 tipos de entidad
   legal de `TIPO_CONFORMACION`. El formulario actual no captura ese campo; el MF
   deberá agregarlo. La opción “Tipo de Conformación” del paso 2
-  (Individual/Conjunta/Consorcio) se guarda aparte en `TIPO_CONF_CUENTA`.
+  (Individual/Conjunta/Consorcio) se administra en el dominio 3 con
+  `TipoConformacionCuenta`.
 - El representante debe existir por dominio 1 natural y tener proveedor natural
   activo por dominio 2 natural. El formulario jurídico no captura los datos de
   nacimiento del representante, así que el MF debe resolverlo antes.

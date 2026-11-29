@@ -531,6 +531,94 @@ func verificarUsuarioModificacion(
 	}
 }
 
+func TestCaracterizacionNaturalRechazaAutorizacionGiroEnDominio2(t *testing.T) {
+	fake := nuevoFakeCaracterizacion()
+	fake.terceros[101] = map[string]any{
+		"Id": 101, "Activo": true,
+		"TipoContribuyenteId": map[string]any{"Id": 1},
+	}
+	catalogos := &catalogosCaracterizacionFake{
+		codigos: map[string]int64{"AUTORIZACION_GIRO": 50},
+		grupos:  map[int64]string{50: "PROVEEDOR_NATURAL"},
+	}
+	servicio := servicioCaracterizacionPrueba(t, fake, catalogos, nil)
+	in := entradaNaturalPrueba()
+	in.InfoComplementariaTercero = []models.InfoComplementariaTerceroInput{{
+		CodigoInfoComplementaria:      ptrString("AUTORIZACION_GIRO"),
+		CodigoGrupoInfoComplementaria: ptrString("PROVEEDOR_NATURAL"),
+		Dato:                          json.RawMessage(`true`),
+	}}
+
+	_, err := servicio.Registrar(context.Background(), in, 101, "create")
+	if err == nil {
+		t.Fatal("se esperaba error por AUTORIZACION_GIRO en dominio 2")
+	}
+	caracterizacionErr, ok := err.(*CaracterizacionNaturalError)
+	if !ok || caracterizacionErr.StatusCode != 400 {
+		t.Fatalf("error esperado 400, obtenido %+v", err)
+	}
+}
+
+func TestCaracterizacionNaturalDesactivaContactoActividadPerfil(t *testing.T) {
+	fake := nuevoFakeCaracterizacion()
+	fake.terceros[101] = map[string]any{
+		"Id": 101, "Activo": true,
+		"TipoContribuyenteId": map[string]any{"Id": 1},
+	}
+	fake.proveedores[77] = map[string]any{
+		"Id": 77, "TerceroId": 101, "TipoProveedor": 1, "Activo": true,
+		"UsuarioModificacionId": 101,
+	}
+	fake.contactos[400] = map[string]any{
+		"Id": 400, "ProveedorId": map[string]any{"Id": 77},
+		"TipoCanalContactoId": 1, "Proposito": "NOTIFICACIONES",
+		"ValorEspecifico": "ana@correo.co", "Activo": true,
+		"UsuarioModificacionId": 101,
+	}
+	fake.actividades[500] = map[string]any{
+		"Id": 500, "ProveedorId": map[string]any{"Id": 77},
+		"ActividadEconomicaId": 10, "Activo": true,
+		"UsuarioModificacionId": 101,
+	}
+	fake.perfiles[300] = map[string]any{
+		"Id": 300, "ProveedorId": map[string]any{"Id": 77},
+		"PerfilId": 5, "Activo": true,
+		"UsuarioModificacionId": 101,
+	}
+	servicio := servicioCaracterizacionPrueba(t, fake, &catalogosCaracterizacionFake{}, nil)
+
+	in := models.RegistroCaracterizacionNatural{
+		Contacto: []models.ContactoProveedorInput{{
+			Id: ptrInt64(400), Activo: ptrBool(false),
+		}},
+		ActividadEconomicaProveedor: []models.ActividadEconomicaProveedorInput{{
+			Id: ptrInt64(500), Activo: ptrBool(false),
+		}},
+		PerfilProveedor: []models.PerfilProveedorInput{{
+			Id: ptrInt64(300), Activo: ptrBool(false),
+		}},
+	}
+	resultado, err := servicio.Registrar(context.Background(), in, 101, "update")
+	if err != nil {
+		t.Fatalf("Registrar: %v", err)
+	}
+	if resultado.Parcial {
+		t.Fatalf("no se esperaba parcial: %+v", resultado.Avisos)
+	}
+	if activo, _ := fake.contactos[400]["Activo"].(bool); activo {
+		t.Errorf("el contacto no se desactivó: %+v", fake.contactos[400])
+	}
+	if activo, _ := fake.actividades[500]["Activo"].(bool); activo {
+		t.Errorf("la actividad no se desactivó: %+v", fake.actividades[500])
+	}
+	if activo, _ := fake.perfiles[300]["Activo"].(bool); activo {
+		t.Errorf("el perfil no se desactivó: %+v", fake.perfiles[300])
+	}
+	if len(resultado.Data.Resultado.Actualizados) != 3 {
+		t.Errorf("actualizados = %+v, se esperaban 3", resultado.Data.Resultado.Actualizados)
+	}
+}
+
 func TestCaracterizacionNaturalCreaTodasLasSecciones(t *testing.T) {
 	fake := nuevoFakeCaracterizacion()
 	fake.terceros[101] = map[string]any{

@@ -370,6 +370,12 @@ func validarEntradaCuentaBancaria(
 	if verbo == helper.WriteVerbCreate && len(entrada.CuentaBancaria) == 0 {
 		return errorCuentaBancaria(400, "Debe incluir al menos una cuenta bancaria", nil)
 	}
+	for _, cuenta := range entrada.CuentaBancaria {
+		if verbo == helper.WriteVerbCreate && cuenta.Activo != nil && !*cuenta.Activo {
+			return errorCuentaBancaria(400,
+				"Para desactivar una cuenta bancaria use PUT con el Id", nil)
+		}
+	}
 	if verbo == helper.WriteVerbUpdate &&
 		len(entrada.CuentaBancaria) == 0 &&
 		entrada.ContactoPago == nil &&
@@ -958,6 +964,9 @@ func (s CuentaBancariaService) materializarCuentaBancaria(
 	entrada models.CuentaBancariaInput,
 	catalogos catalogosCuenta,
 ) (models.CuentaBancariaRegistrada, string, *responses.RelationError, error) {
+	if entrada.Activo != nil && !*entrada.Activo {
+		return s.desactivarCuentaBancaria(ctx, terceroID, proveedorID, entrada)
+	}
 	var registroExistente map[string]any
 	var aviso *responses.RelationError
 
@@ -1137,6 +1146,74 @@ func (s CuentaBancariaService) materializarCuentaBancaria(
 	}
 	registrada.Id = id
 	return registrada, "creado", aviso, nil
+}
+
+func (s CuentaBancariaService) desactivarCuentaBancaria(
+	ctx context.Context,
+	terceroID int64,
+	proveedorID int64,
+	entrada models.CuentaBancariaInput,
+) (models.CuentaBancariaRegistrada, string, *responses.RelationError, error) {
+	if entrada.Id == nil || *entrada.Id <= 0 {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorCuentaBancaria(400,
+			"Para desactivar una cuenta bancaria se requiere Id", nil)
+	}
+	id := *entrada.Id
+	var registro map[string]any
+	ok, status, err := GetOneProveedores(ctx,
+		fmt.Sprintf("%s/%d", endpointCuentaBancaria, id), &registro)
+	if err != nil {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorLecturaCuenta(ctx, status,
+			"No fue posible consultar la cuenta bancaria", err)
+	}
+	if !ok {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorLecturaCuenta(ctx, status,
+			"No fue posible consultar la cuenta bancaria", nil)
+	}
+	registro = desenvolverData(registro)
+	if idDeMapa(registro) != id {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorDependenciaCuenta(ctx,
+			errors.New("la respuesta de la cuenta bancaria no contiene el Id esperado"))
+	}
+	if idDeRelacion(registro["ProveedorId"]) != proveedorID {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorCuentaBancaria(409,
+			"La cuenta bancaria no pertenece al proveedor asociado al tercero", nil)
+	}
+	activo, existeActivo := registro["Activo"].(bool)
+	if !existeActivo {
+		return models.CuentaBancariaRegistrada{}, "", nil, errorDependenciaCuenta(ctx,
+			errors.New("la respuesta de la cuenta bancaria no contiene Activo"))
+	}
+	monto := 0.0
+	if numero, ok := numeroFloat(registro["MontoCapitalAutorizado"]); ok {
+		monto = numero
+	}
+	registrada := models.CuentaBancariaRegistrada{
+		Id:                     id,
+		EntidadBancariaId:      idDeRelacion(registro["EntidadBancariaId"]),
+		TipoCuentaId:           idDeRelacion(registro["TipoCuentaId"]),
+		NumeroCuenta:           cadenaCuenta(registro["NumeroCuenta"]),
+		MontoCapitalAutorizado: monto,
+		ContactoId:             idDeRelacion(registro["ContactoId"]),
+	}
+	if !activo {
+		return registrada, "reutilizado", nil, nil
+	}
+	payload := clonarPayload(registro)
+	payload["Activo"] = false
+	aplicarUsuarioModificacion(payload, terceroID)
+	ok, status, err = PutProveedores(ctx,
+		fmt.Sprintf("%s/%d", endpointCuentaBancaria, id), payload, &map[string]any{})
+	if err != nil {
+		return registrada, "", nil, errorEscrituraCuenta(ctx, status, err,
+			"desactivar la cuenta bancaria")
+	}
+	if !ok {
+		return registrada, "", nil, errorEscrituraCuenta(ctx, status,
+			fmt.Errorf("el CRUD respondió con estado %d", status),
+			"desactivar la cuenta bancaria")
+	}
+	return registrada, "actualizado", nil, nil
 }
 
 func (s CuentaBancariaService) consultarCuentaBancariaPorID(

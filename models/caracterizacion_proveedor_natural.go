@@ -59,6 +59,8 @@ type PerfilProveedorInput struct {
 	Id           *int64  `json:"Id,omitempty"`
 	PerfilId     int64   `json:"PerfilId,omitempty"`
 	CodigoPerfil *string `json:"CodigoPerfil,omitempty"`
+	// Activo solo se usa con false para dar de baja lógica por Id.
+	Activo *bool `json:"Activo,omitempty"`
 }
 
 // ContactoProveedorInput representa un contacto del proveedor.
@@ -69,12 +71,16 @@ type ContactoProveedorInput struct {
 	ValorEspecifico     string  `json:"ValorEspecifico"`
 	NombreContacto      *string `json:"NombreContacto,omitempty"`
 	Extension           *string `json:"Extension,omitempty"`
+	// Activo solo se usa con false para dar de baja lógica por Id.
+	Activo *bool `json:"Activo,omitempty"`
 }
 
 // ActividadEconomicaProveedorInput referencia una actividad CIIU.
 type ActividadEconomicaProveedorInput struct {
 	Id                   *int64 `json:"Id,omitempty"`
 	ActividadEconomicaId int64  `json:"ActividadEconomicaId"`
+	// Activo solo se usa con false para dar de baja lógica por Id.
+	Activo *bool `json:"Activo,omitempty"`
 }
 
 // InfoComplementariaTerceroRegistrada es la proyección de respuesta de un dato

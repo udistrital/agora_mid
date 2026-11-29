@@ -98,8 +98,24 @@ func nuevoCatalogosCuentaFake() *catalogosCuentaFake {
 				Id: 501, Codigo: "TIPO_CONF_CUENTA",
 				CodigoGrupo: "PROVEEDOR_JURIDICO", Activo: true,
 			},
+			"PROFESIONAL|Grupo_5": {
+				Id: 24, Codigo: "PROFESIONAL",
+				CodigoGrupo: "Grupo_5", Activo: true,
+			},
 		},
 	}
+}
+
+func (c *catalogosCuentaFake) InfoComplementariaPorID(
+	_ context.Context,
+	id int64,
+) (InfoComplementariaResuelta, bool, error) {
+	for _, detalle := range c.info {
+		if detalle.Id == id {
+			return detalle, true, nil
+		}
+	}
+	return InfoComplementariaResuelta{}, false, nil
 }
 
 func (c *catalogosCuentaFake) LugarExiste(_ context.Context, id int64) (bool, error) {
@@ -120,15 +136,21 @@ func (c *catalogosCuentaFake) ResolverInfoComplementaria(
 // ---------------------------------------------------------------------------
 
 type crudCuentaFake struct {
-	mu             sync.Mutex
-	nextID         int64
-	tercero        map[string]any
-	proveedor      map[string]any
-	contactos      []map[string]any
-	cuentas        []map[string]any
-	info           []map[string]any
-	failCuentaPost bool
-	peticiones     []string
+	mu                  sync.Mutex
+	nextID              int64
+	tercero             map[string]any
+	proveedor           map[string]any
+	contactos           []map[string]any
+	cuentas             []map[string]any
+	info                []map[string]any
+	datosIdentificacion []map[string]any
+	perfiles            []map[string]any
+	actividades         []map[string]any
+	representaciones    []map[string]any
+	proveedorNatural    map[string]any
+	proveedorJuridico   map[string]any
+	failCuentaPost      bool
+	peticiones          []string
 }
 
 func nuevoCrudCuentaFake(terceroID, tipoContribuyente, proveedorID, tipoProveedor int64) *crudCuentaFake {
@@ -191,6 +213,18 @@ func (f *crudCuentaFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.crear(w, r, &f.info)
 	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/v1/info_complementaria_tercero/"):
 		f.actualizar(w, r, f.info, r.URL.Path)
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/datos_identificacion":
+		escribirJSONCuenta(w, filtrarCuentaRegistros(f.datosIdentificacion, r.URL.Query().Get("query")))
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/proveedor_natural/"):
+		f.escribirDetalle(w, f.proveedorNatural, r.URL.Path)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/proveedor_juridico/"):
+		f.escribirDetalle(w, f.proveedorJuridico, r.URL.Path)
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/perfil_proveedor":
+		escribirJSONCuenta(w, filtrarCuentaRegistros(f.perfiles, r.URL.Query().Get("query")))
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/actividad_economica_proveedor":
+		escribirJSONCuenta(w, filtrarCuentaRegistros(f.actividades, r.URL.Query().Get("query")))
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/representacion":
+		escribirJSONCuenta(w, filtrarCuentaRegistros(f.representaciones, r.URL.Query().Get("query")))
 	default:
 		http.NotFound(w, r)
 	}
@@ -205,6 +239,14 @@ func (f *crudCuentaFake) escribirUno(w http.ResponseWriter, registros []map[stri
 		}
 	}
 	http.NotFound(w, nil)
+}
+
+func (f *crudCuentaFake) escribirDetalle(w http.ResponseWriter, registro map[string]any, ruta string) {
+	if registro == nil || idDeMapa(registro) != idDeRutaCuenta(ruta) {
+		http.NotFound(w, nil)
+		return
+	}
+	escribirJSONCuenta(w, registro)
 }
 
 func (f *crudCuentaFake) crear(w http.ResponseWriter, r *http.Request, lista *[]map[string]any) {
@@ -285,7 +327,7 @@ func coincideQueryCuenta(registro map[string]any, query string) bool {
 		campo, valor := partes[0], partes[1]
 		switch campo {
 		case "TerceroId", "ProveedorId", "TipoCanalContactoId",
-			"EntidadBancariaId", "TipoCuentaId", "InfoComplementariaId", "ContactoId":
+			"EntidadBancariaId", "TipoCuentaId", "InfoComplementariaId", "ContactoId", "TipoDocumentoId":
 			esperado, _ := strconv.ParseInt(valor, 10, 64)
 			if idDeRelacion(registro[campo]) != esperado {
 				return false
@@ -667,6 +709,61 @@ func TestCuentaBancariaContactoInactivoDevuelve409(t *testing.T) {
 	var cuentaErr *CuentaBancariaError
 	if !errorsAsCuenta(err, &cuentaErr) || cuentaErr.StatusCode != 409 {
 		t.Fatalf("err = %v, se esperaba 409", err)
+	}
+}
+
+func TestCuentaBancariaDesactivaPorId(t *testing.T) {
+	crud := nuevoCrudCuentaFake(320521, 1, 1, 1)
+	crud.cuentas = []map[string]any{{
+		"Id": 600, "ProveedorId": map[string]any{"Id": 1},
+		"EntidadBancariaId": 7401, "TipoCuentaId": 7939,
+		"NumeroCuenta": "12345678", "MontoCapitalAutorizado": 1000000,
+		"Activo": true, "UsuarioModificacionId": 320521,
+	}}
+	servicio := servicioCuentaPrueba(t, crud, nuevoParametrosCuentaFake(), nuevoCatalogosCuentaFake())
+
+	id := int64(600)
+	activo := false
+	resultado, err := servicio.Registrar(
+		context.Background(),
+		320521,
+		models.RegistroCuentaBancaria{
+			CuentaBancaria: []models.CuentaBancariaInput{{
+				Id: &id, Activo: &activo,
+			}},
+		},
+		helper.WriteVerbUpdate,
+	)
+	if err != nil {
+		t.Fatalf("Registrar: %v", err)
+	}
+	if activoPersistido, _ := crud.cuentas[0]["Activo"].(bool); activoPersistido {
+		t.Errorf("la cuenta no se desactivó: %+v", crud.cuentas[0])
+	}
+	if len(resultado.Data.Resultado.Actualizados) != 1 {
+		t.Errorf("resultado = %+v, se esperaba una actualización", resultado.Data.Resultado)
+	}
+}
+
+func TestCuentaBancariaRechazaDesactivarEnPost(t *testing.T) {
+	crud := nuevoCrudCuentaFake(320521, 1, 1, 1)
+	servicio := servicioCuentaPrueba(t, crud, nuevoParametrosCuentaFake(), nuevoCatalogosCuentaFake())
+
+	id := int64(600)
+	activo := false
+	_, err := servicio.Registrar(
+		context.Background(),
+		320521,
+		models.RegistroCuentaBancaria{
+			CuentaBancaria: []models.CuentaBancariaInput{{
+				Id: &id, Activo: &activo,
+			}},
+		},
+		helper.WriteVerbCreate,
+	)
+	var cuentaErr *CuentaBancariaError
+	if !errorsAsCuenta(err, &cuentaErr) || cuentaErr.StatusCode != 400 {
+		t.Fatalf("err = %v, se esperaba 400", err)
 	}
 }
 

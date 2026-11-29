@@ -547,6 +547,16 @@ func (s CaracterizacionNaturalService) preparar(
 	perfilesVistos := make(map[int64]struct{}, len(plan.perfiles))
 	for i := range plan.perfiles {
 		perfil := &plan.perfiles[i]
+		if perfil.Activo != nil && !*perfil.Activo {
+			if perfil.Id == nil || *perfil.Id <= 0 {
+				return plan, errorCaracterizacion(400,
+					fmt.Sprintf("PerfilProveedor[%d]: para desactivar se requiere Id", i), nil)
+			}
+			continue
+		}
+		if perfil.Activo != nil {
+			perfil.Activo = nil
+		}
 		if perfil.Id != nil && *perfil.Id <= 0 {
 			return plan, errorCaracterizacion(400,
 				fmt.Sprintf("PerfilProveedor[%d].Id debe ser un entero positivo", i), nil)
@@ -599,6 +609,9 @@ func (s CaracterizacionNaturalService) preparar(
 		if err := s.normalizarYValidarContacto(ctx, contacto, i); err != nil {
 			return plan, err
 		}
+		if contacto.Activo != nil && !*contacto.Activo {
+			continue
+		}
 		clave := fmt.Sprintf("%d|%s", contacto.TipoCanalContactoId, contacto.Proposito)
 		if _, repetido := contactosVistos[clave]; repetido {
 			return plan, errorCaracterizacion(400,
@@ -609,6 +622,16 @@ func (s CaracterizacionNaturalService) preparar(
 
 	actividadesVistas := make(map[int64]struct{}, len(plan.actividades))
 	for i, actividad := range plan.actividades {
+		if actividad.Activo != nil && !*actividad.Activo {
+			if actividad.Id == nil || *actividad.Id <= 0 {
+				return plan, errorCaracterizacion(400,
+					fmt.Sprintf("ActividadEconomicaProveedor[%d]: para desactivar se requiere Id", i), nil)
+			}
+			continue
+		}
+		if actividad.Activo != nil {
+			plan.actividades[i].Activo = nil
+		}
 		if actividad.Id != nil && *actividad.Id <= 0 {
 			return plan, errorCaracterizacion(400,
 				fmt.Sprintf("ActividadEconomicaProveedor[%d].Id debe ser un entero positivo", i), nil)
@@ -713,6 +736,12 @@ func (s CaracterizacionNaturalService) prepararInfoComplementaria(
 		!strings.EqualFold(strings.TrimSpace(detalle.CodigoGrupo), strings.TrimSpace(*item.CodigoGrupoInfoComplementaria)) {
 		return planInfoComplementaria{}, errorCaracterizacion(400,
 			fmt.Sprintf("InfoComplementariaTercero[%d]: el grupo enviado no coincide con el del catálogo", indice), nil)
+	}
+
+	switch strings.ToUpper(strings.TrimSpace(detalle.Codigo)) {
+	case "AUTORIZACION_GIRO", "TIPO_CONF_CUENTA":
+		return planInfoComplementaria{}, errorCaracterizacion(400,
+			fmt.Sprintf("InfoComplementariaTercero[%d]: %s se administra en el dominio 3 (cuenta bancaria)", indice, detalle.Codigo), nil)
 	}
 
 	if esGrupoOpcionInfoComplementaria(detalle.CodigoGrupo) {
@@ -1109,6 +1138,16 @@ func (s CaracterizacionNaturalService) normalizarYValidarContacto(
 	contacto *models.ContactoProveedorInput,
 	indice int,
 ) error {
+	if contacto.Activo != nil && !*contacto.Activo {
+		if contacto.Id == nil || *contacto.Id <= 0 {
+			return errorCaracterizacion(400,
+				fmt.Sprintf("Contacto[%d]: para desactivar se requiere Id", indice), nil)
+		}
+		return nil
+	}
+	if contacto.Activo != nil {
+		contacto.Activo = nil
+	}
 	if contacto.TipoCanalContactoId <= 0 {
 		return errorCaracterizacion(400,
 			fmt.Sprintf("Contacto[%d].TipoCanalContactoId debe ser un entero positivo", indice), nil)
@@ -2294,12 +2333,105 @@ func aplicarCamposProveedorNatural(
 	}
 }
 
+func (s CaracterizacionNaturalService) desactivarContacto(
+	ctx context.Context,
+	terceroID int64,
+	proveedorID int64,
+	in models.ContactoProveedorInput,
+) (int64, string, *responses.RelationError, error) {
+	return s.desactivarRegistroProveedor(ctx, terceroID, proveedorID,
+		endpointContacto, "contacto", in.Id)
+}
+
+func (s CaracterizacionNaturalService) desactivarActividad(
+	ctx context.Context,
+	terceroID int64,
+	proveedorID int64,
+	in models.ActividadEconomicaProveedorInput,
+) (int64, string, *responses.RelationError, error) {
+	return s.desactivarRegistroProveedor(ctx, terceroID, proveedorID,
+		endpointActividadEconomica, "actividad económica", in.Id)
+}
+
+func (s CaracterizacionNaturalService) desactivarPerfil(
+	ctx context.Context,
+	terceroID int64,
+	proveedorID int64,
+	in models.PerfilProveedorInput,
+) (int64, string, *responses.RelationError, error) {
+	return s.desactivarRegistroProveedor(ctx, terceroID, proveedorID,
+		endpointPerfilProveedor, "perfil del proveedor", in.Id)
+}
+
+// desactivarRegistroProveedor aplica baja lógica por Id. La actualización
+// parcial sigue siendo segura: solo se desactiva cuando el cuerpo envía
+// explícitamente Activo:false.
+func (s CaracterizacionNaturalService) desactivarRegistroProveedor(
+	ctx context.Context,
+	terceroID int64,
+	proveedorID int64,
+	endpoint string,
+	entidad string,
+	id *int64,
+) (int64, string, *responses.RelationError, error) {
+	if id == nil || *id <= 0 {
+		return 0, "", nil, errorCaracterizacion(400,
+			"Para desactivar "+entidad+" se requiere Id", nil)
+	}
+	var registro map[string]any
+	ok, status, err := GetOneProveedores(ctx,
+		fmt.Sprintf("%s/%d", endpoint, *id), &registro)
+	if err != nil {
+		return *id, "", nil, errorLecturaCaracterizacion(ctx, status,
+			"No fue posible consultar "+entidad, err)
+	}
+	if !ok {
+		return *id, "", nil, errorLecturaCaracterizacion(ctx, status,
+			"No fue posible consultar "+entidad, nil)
+	}
+	registro = desenvolverData(registro)
+	if idDeMapa(registro) != *id {
+		return *id, "", nil, errorDependencia(ctx,
+			errors.New("la respuesta de "+entidad+" no contiene el Id esperado"))
+	}
+	if idDeRelacion(registro["ProveedorId"]) != proveedorID {
+		return *id, "", nil, errorCaracterizacion(409,
+			"El "+entidad+" no pertenece al proveedor del tercero", nil)
+	}
+	activo, existeActivo := registro["Activo"].(bool)
+	if !existeActivo {
+		return *id, "", nil, errorDependencia(ctx,
+			errors.New("la respuesta de "+entidad+" no contiene Activo"))
+	}
+	if !activo {
+		return *id, "reutilizado", nil, nil
+	}
+	payload := clonarPayload(registro)
+	payload["Activo"] = false
+	aplicarUsuarioModificacion(payload, terceroID)
+	ok, status, err = PutProveedores(ctx,
+		fmt.Sprintf("%s/%d", endpoint, *id), payload, &map[string]any{})
+	if err != nil {
+		return *id, "", nil, errorEscrituraCaracterizacion(ctx, status, err,
+			"desactivar "+entidad)
+	}
+	if !ok {
+		return *id, "", nil, errorEscrituraCaracterizacion(ctx, status,
+			fmt.Errorf("el CRUD respondió con estado %d", status),
+			"desactivar "+entidad)
+	}
+	return *id, "actualizado", nil, nil
+}
+
 func (s CaracterizacionNaturalService) escribirPerfil(
 	ctx context.Context,
 	terceroID int64,
 	proveedorID int64,
 	in models.PerfilProveedorInput,
 ) (int64, string, *responses.RelationError, error) {
+	if in.Activo != nil && !*in.Activo {
+		return s.desactivarPerfil(ctx, terceroID, proveedorID, in)
+	}
 	if in.Id != nil {
 		return s.escribirPerfilPorID(ctx, terceroID, proveedorID, in)
 	}
@@ -2379,6 +2511,9 @@ func (s CaracterizacionNaturalService) escribirContacto(
 	proveedorID int64,
 	in models.ContactoProveedorInput,
 ) (int64, string, *responses.RelationError, error) {
+	if in.Activo != nil && !*in.Activo {
+		return s.desactivarContacto(ctx, terceroID, proveedorID, in)
+	}
 	if in.Id != nil {
 		return s.actualizarContactoPorID(ctx, terceroID, proveedorID, in)
 	}
@@ -2550,6 +2685,9 @@ func (s CaracterizacionNaturalService) escribirActividad(
 	proveedorID int64,
 	in models.ActividadEconomicaProveedorInput,
 ) (int64, string, *responses.RelationError, error) {
+	if in.Activo != nil && !*in.Activo {
+		return s.desactivarActividad(ctx, terceroID, proveedorID, in)
+	}
 	if in.Id != nil {
 		return s.escribirActividadPorID(ctx, terceroID, proveedorID, in)
 	}

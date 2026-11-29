@@ -28,6 +28,7 @@ func init() {
 			beego.NSRouter("/juridica/:terceroId", &controllers.ProveedorJuridicoController{}, "put:Put"),
 			beego.NSRouter("/cuenta-bancaria", &controllers.ProveedorCuentaBancariaController{}, "post:Post"),
 			beego.NSRouter("/cuenta-bancaria/:terceroId", &controllers.ProveedorCuentaBancariaController{}, "put:Put"),
+			beego.NSRouter("/consulta", &controllers.ConsultaProveedorController{}, "post:Post"),
 		),
 	)
 	beego.AddNamespace(ns)

@@ -219,11 +219,6 @@ func entradaCaracterizacionJuridicaPrueba() models.RegistroCaracterizacionJuridi
 		},
 		InfoComplementariaTercero: []models.InfoComplementariaTerceroInput{
 			{
-				CodigoInfoComplementaria:      ptrString("TIPO_CONF_CUENTA"),
-				CodigoGrupoInfoComplementaria: ptrString("PROVEEDOR_JURIDICO"),
-				Dato:                          json.RawMessage(`"INDIVIDUAL_PRINCIPAL"`),
-			},
-			{
 				CodigoInfoComplementaria:      ptrString("CALIDAD_GRAN_CONTRIB"),
 				CodigoGrupoInfoComplementaria: ptrString("PROVEEDOR_JURIDICO"),
 				Dato:                          json.RawMessage(`"NO"`),
@@ -317,8 +312,8 @@ func TestCaracterizacionJuridicaPostCompleto(t *testing.T) {
 	if resultado.Data.Representacion == nil || resultado.Data.Representacion.Id <= 0 {
 		t.Fatalf("se esperaba Representacion: %+v", resultado.Data)
 	}
-	if len(resultado.Data.InfoComplementariaTercero) != 6 {
-		t.Fatalf("info esperada = 6, obtenida = %d", len(resultado.Data.InfoComplementariaTercero))
+	if len(resultado.Data.InfoComplementariaTercero) != 5 {
+		t.Fatalf("info esperada = 5, obtenida = %d", len(resultado.Data.InfoComplementariaTercero))
 	}
 	if len(resultado.Data.Contacto) != 3 {
 		t.Fatalf("contactos esperados = 3, obtenidos = %d", len(resultado.Data.Contacto))
@@ -574,7 +569,6 @@ func TestCaracterizacionJuridicaInfoValoresInvalidos(t *testing.T) {
 		dato   json.RawMessage
 	}{
 		{"sitio web inválido", "SITIO_WEB", json.RawMessage(`"no-es-url"`)},
-		{"modalidad de cuenta inválida", "TIPO_CONF_CUENTA", json.RawMessage(`"OTRO"`)},
 		{"calidad DIAN inválida", "CALIDAD_GRAN_CONTRIB", json.RawMessage(`"OTRO"`)},
 		{"dirección incompleta", "DIRECCIÓN", json.RawMessage(`{"CiudadId":824}`)},
 		{"principal no CIIU", "ACTIVIDAD_PRINCIPAL", json.RawMessage(`8419`)},
@@ -599,6 +593,28 @@ func TestCaracterizacionJuridicaInfoValoresInvalidos(t *testing.T) {
 				t.Fatalf("error esperado 400, obtenido %+v", err)
 			}
 		})
+	}
+}
+
+func TestCaracterizacionJuridicaRechazaTipoConformacionCuentaEnDominio2(t *testing.T) {
+	fake := fakeJuridicaBase()
+	servicio := servicioJuridicaPrueba(t, fake, nil, nil)
+	in := entradaCaracterizacionJuridicaPrueba()
+	in.InfoComplementariaTercero = append(in.InfoComplementariaTercero,
+		models.InfoComplementariaTerceroInput{
+			CodigoInfoComplementaria:      ptrString("TIPO_CONF_CUENTA"),
+			CodigoGrupoInfoComplementaria: ptrString("PROVEEDOR_JURIDICO"),
+			Dato:                          json.RawMessage(`"INDIVIDUAL_PRINCIPAL"`),
+		},
+	)
+
+	_, err := servicio.Registrar(context.Background(), in, 101, "create")
+	if err == nil {
+		t.Fatal("se esperaba error por TIPO_CONF_CUENTA en dominio 2")
+	}
+	caracterizacionErr, ok := err.(*CaracterizacionNaturalError)
+	if !ok || caracterizacionErr.StatusCode != 400 {
+		t.Fatalf("error esperado 400, obtenido %+v", err)
 	}
 }
 

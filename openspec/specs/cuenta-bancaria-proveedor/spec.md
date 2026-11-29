@@ -283,6 +283,26 @@ SHALL resolver por
 - **THEN** el MID valida que el contacto exista, esté activo y pertenezca al
   proveedor.
 
+### Requirement: Baja lógica de la cuenta
+
+El sistema SHALL permitir desactivar una cuenta con `Activo:false` y su `Id` en
+un `PUT`. No SHALL borrar la fila.
+
+#### Scenario: Desactivar cuenta
+
+- **WHEN** el cliente envía `PUT` con `{"Id": 1, "Activo": false}`
+- **THEN** el MID actualiza la cuenta `1` con `Activo:false` y auditoría.
+
+#### Scenario: Desactivar en POST
+
+- **WHEN** el cliente envía `Activo:false` en un `POST`
+- **THEN** el MID responde `400`.
+
+#### Scenario: Cuenta ya inactiva
+
+- **WHEN** el cliente desactiva una cuenta que ya está inactiva
+- **THEN** el MID responde `200` y la reporta como reutilizada.
+
 ### Requirement: Campos capturados no persistidos
 
 El sistema SHALL aceptar `NombreTitular`, `CiudadAperturaId` y `EsPrincipal`
@@ -312,6 +332,10 @@ El sistema SHALL aceptar `AutorizacionGiro` para persona natural y
 `TipoConformacionCuenta` para persona jurídica. SHALL escribirlos en
 `terceros.info_complementaria_tercero` con los grupos `PROVEEDOR_NATURAL` y
 `PROVEEDOR_JURIDICO` respectivamente.
+
+El dominio 3 es la fuente canónica. El dominio 2 SHALL rechazar
+`AUTORIZACION_GIRO` y `TIPO_CONF_CUENTA` en `InfoComplementariaTercero` con
+`400`.
 
 Valores de `TipoConformacionCuenta`:
 

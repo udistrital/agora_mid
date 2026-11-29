@@ -111,6 +111,16 @@ func main() {
 	)
 	controllers.ConfigurarCuentaBancariaWriter(cuentaBancaria)
 
+	consultaProveedor := services.NewConsultaProveedorService(
+		catalogos,
+		parametros,
+		services.ConsultaProveedorConfig{
+			TipoProveedorNatural:  enteroEnvODefecto("MID_TIPO_PROVEEDOR_NATURAL", 1),
+			TipoProveedorJuridico: enteroEnvODefecto("MID_TIPO_PROVEEDOR_JURIDICO", 2),
+		},
+	)
+	controllers.ConfigurarConsultaProveedorService(consultaProveedor)
+
 	caracterizacionNatural := services.NewCaracterizacionNaturalService(
 		catalogos,
 		parametros,

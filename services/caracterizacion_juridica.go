@@ -661,6 +661,16 @@ func (s CaracterizacionJuridicaService) preparar(
 	perfilesVistos := make(map[int64]struct{}, len(plan.perfiles))
 	for i := range plan.perfiles {
 		perfil := &plan.perfiles[i]
+		if perfil.Activo != nil && !*perfil.Activo {
+			if perfil.Id == nil || *perfil.Id <= 0 {
+				return plan, errorCaracterizacion(400,
+					fmt.Sprintf("PerfilProveedor[%d]: para desactivar se requiere Id", i), nil)
+			}
+			continue
+		}
+		if perfil.Activo != nil {
+			perfil.Activo = nil
+		}
 		if perfil.Id != nil && *perfil.Id <= 0 {
 			return plan, errorCaracterizacion(400,
 				fmt.Sprintf("PerfilProveedor[%d].Id debe ser un entero positivo", i), nil)
@@ -713,6 +723,9 @@ func (s CaracterizacionJuridicaService) preparar(
 		if err := s.Base.normalizarYValidarContacto(ctx, contacto, i); err != nil {
 			return plan, err
 		}
+		if contacto.Activo != nil && !*contacto.Activo {
+			continue
+		}
 		clave := fmt.Sprintf("%d|%s", contacto.TipoCanalContactoId, contacto.Proposito)
 		if _, repetido := contactosVistos[clave]; repetido {
 			return plan, errorCaracterizacion(400,
@@ -723,6 +736,16 @@ func (s CaracterizacionJuridicaService) preparar(
 
 	actividadesVistas := make(map[int64]struct{}, len(plan.actividades))
 	for i, actividad := range plan.actividades {
+		if actividad.Activo != nil && !*actividad.Activo {
+			if actividad.Id == nil || *actividad.Id <= 0 {
+				return plan, errorCaracterizacion(400,
+					fmt.Sprintf("ActividadEconomicaProveedor[%d]: para desactivar se requiere Id", i), nil)
+			}
+			continue
+		}
+		if actividad.Activo != nil {
+			plan.actividades[i].Activo = nil
+		}
 		if actividad.Id != nil && *actividad.Id <= 0 {
 			return plan, errorCaracterizacion(400,
 				fmt.Sprintf("ActividadEconomicaProveedor[%d].Id debe ser un entero positivo", i), nil)

@@ -65,7 +65,6 @@ Tampoco administra la cuenta bancaria (dominio 3) ni los documentos.
     { "CodigoInfoComplementaria": "PERSONAS_A_CARGO", "CodigoGrupoInfoComplementaria": "Grupo_9", "Dato": true },
     { "CodigoInfoComplementaria": "EPS", "CodigoGrupoInfoComplementaria": "V", "Dato": 429 },
     { "CodigoInfoComplementaria": "SITIO_WEB", "CodigoGrupoInfoComplementaria": "PROVEEDOR_NATURAL", "Dato": "https://juanprueba.example" },
-    { "CodigoInfoComplementaria": "AUTORIZACION_GIRO", "CodigoGrupoInfoComplementaria": "PROVEEDOR_NATURAL", "Dato": true },
     { "CodigoInfoComplementaria": "APLICA_RUP", "CodigoGrupoInfoComplementaria": "PROVEEDOR_NATURAL", "Dato": false },
     { "CodigoInfoComplementaria": "ACTIVIDAD_PRINCIPAL", "CodigoGrupoInfoComplementaria": "PROVEEDOR_NATURAL", "Dato": 7778 },
     { "CodigoInfoComplementaria": "AFP", "CodigoGrupoInfoComplementaria": "PROVEEDOR_NATURAL", "Dato": 7353 },
@@ -458,7 +457,7 @@ El MID SHALL resolver los siguientes códigos dentro del grupo
 | Código | Nombre | `Dato` |
 |---|---|---|
 | `SITIO_WEB` | Sitio web o portafolio | string http/https |
-| `AUTORIZACION_GIRO` | Autorización de giro | booleano |
+| `AUTORIZACION_GIRO` | Autorización de giro (dominio 3) | No se envía en dominio 2 |
 | `APLICA_RUP` | Aplica RUP | booleano |
 | `ACTIVIDAD_PRINCIPAL` | Actividad económica principal | Id CIIU |
 | `AFP` | Administradora de fondos de pensiones | Id `EFP` |
@@ -469,6 +468,10 @@ El MID SHALL resolver los siguientes códigos dentro del grupo
 `DEPTO_EXPEDICION` SHALL usarse porque `codigo_abreviacion` es `varchar(20)`.
 `DEPARTAMENTO_EXPEDICION` se acepta por compatibilidad, pero no existe como
 código en el catálogo.
+
+`AUTORIZACION_GIRO` se administra en el dominio 3 con el campo
+`AutorizacionGiro`. Si llega en `InfoComplementariaTercero` del dominio 2, el
+MID SHALL responder `400`.
 
 #### Scenario: `SITIO_WEB` inválido
 
@@ -530,6 +533,10 @@ la fila `DISCAPACIDAD` (303) de `INFO_BASICA`.
 Cada llamada SHALL escribir solo las secciones que llegan. Los campos omitidos
 SHALL NOT borrarse ni sobrescribirse. Los objetos `Dato` SHALL mezclarse por
 clave; los escalares SHALL reemplazarse.
+
+La baja lógica de `Contacto`, `ActividadEconomicaProveedor` y `PerfilProveedor`
+SHALL hacerse con `Activo:false` y el `Id` del registro. No SHALL borrarse la
+fila.
 
 Un fallo en una sección SHALL NOT impedir las demás. El MID SHALL responder
 `206` con `MetaData.Errors` y los Ids ya materializados.

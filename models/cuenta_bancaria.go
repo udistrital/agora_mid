@@ -27,6 +27,8 @@ type CuentaBancariaInput struct {
 	NombreTitular    *string `json:"NombreTitular,omitempty"`
 	CiudadAperturaId *int64  `json:"CiudadAperturaId,omitempty"`
 	EsPrincipal      *bool   `json:"EsPrincipal,omitempty"`
+	// Activo solo se usa con false para dar de baja lógica por Id.
+	Activo *bool `json:"Activo,omitempty"`
 }
 
 // ContactoPagoInput describe el correo de tesorería. El MID fija el propósito
