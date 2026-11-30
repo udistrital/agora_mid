@@ -1405,7 +1405,10 @@ func (s CuentaBancariaService) prepararInfoCuenta(
 					planes[i].codigo, planes[i].grupo), nil)
 		}
 		planes[i].infoID = detalle.Id
-		bytes, err := json.Marshal(planes[i].dato)
+		datoPersistido := valorPersistidoInfoComplementaria(
+			planes[i].codigo, planes[i].grupo, planes[i].dato,
+		)
+		bytes, err := json.Marshal(datoPersistido)
 		if err != nil {
 			return nil, errorCuentaBancaria(400,
 				"No fue posible serializar el dato de "+planes[i].codigo, err)
@@ -1487,8 +1490,10 @@ func (s CuentaBancariaService) escribirInfoCuenta(
 		return registrada, "", aviso, errorDependenciaCuenta(ctx,
 			errors.New("el registro de info_complementaria_tercero no contiene Id"))
 	}
-	datoExistente := decodificarDato(existente["Dato"])
-	if datoIgual(datoExistente, plan.dato) {
+	datoExistenteRaw := decodificarDato(existente["Dato"])
+	datoExistente := valorLogicoInfoComplementaria(plan.codigo, plan.grupo, datoExistenteRaw)
+	datoPersistido := valorPersistidoInfoComplementaria(plan.codigo, plan.grupo, plan.dato)
+	if datoInfoComplementariaIgual(datoExistenteRaw, datoExistente, plan.dato, datoPersistido) {
 		registrada.Dato = datoExistente
 		return registrada, "reutilizado", aviso, nil
 	}

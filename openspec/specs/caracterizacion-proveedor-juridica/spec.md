@@ -682,6 +682,33 @@ parcial ni como fallo.
 - **THEN** agrega un aviso `ambiguous_match`
 - **AND** la respuesta sigue siendo `200` o `201`
 
+### Requirement: Formato persistido de InfoComplementariaTercero
+
+El MID SHALL aceptar `Dato` con el tipo lógico del payload y SHALL escribir en
+`terceros_crud` la forma histórica del grupo:
+
+| Código | Forma persistida |
+|---|---|
+| `CALIDAD_GRAN_CONTRIB` | `{"dato": "..."}` |
+| `SITIO_WEB` | `{"dato": "..."}` |
+| `ACTIVIDAD_PRINCIPAL` | `{"dato": <Id>}` |
+| `TIPO_CONF_CUENTA` | `{"dato": "..."}` |
+| `CARGO_REPRESENTANTE` | `{"dato": <Id>}` |
+| `DIRECCIÓN` | `{"dato": {...}}` |
+
+`consulta_proveedor` SHALL devolver el valor desenvuelto.
+
+#### Scenario: Cargo del representante
+
+- **WHEN** llega `Representante.CargoId: 24`
+- **THEN** `terceros_crud` guarda `{"dato": 24}`
+- **AND** `consulta_proveedor` devuelve `Dato: 24`
+
+#### Scenario: Tipo de conformación
+
+- **WHEN** llega `TIPO_CONF_CUENTA` con `Dato: "INDIVIDUAL_PRINCIPAL"`
+- **THEN** `terceros_crud` guarda `{"dato": "INDIVIDUAL_PRINCIPAL"}`
+
 ### Requirement: Idempotencia
 
 Repetir el mismo payload SHALL reutilizar las entidades existentes y SHALL NOT

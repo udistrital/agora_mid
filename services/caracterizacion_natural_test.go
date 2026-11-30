@@ -952,7 +952,7 @@ func TestCaracterizacionNaturalActualizaInfoComplementariaPorID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Registrar no debe fallar: %v", err)
 	}
-	if fake.info[200]["Dato"] != `true` {
+	if fake.info[200]["Dato"] != `{"value":"Si"}` {
 		t.Fatalf("no se actualizó por Id: %+v", fake.info[200])
 	}
 }
@@ -1012,10 +1012,10 @@ func TestCaracterizacionNaturalMezclaDireccionDian(t *testing.T) {
 	fake.info[200] = map[string]any{
 		"Id": 200, "TerceroId": map[string]any{"Id": 101},
 		"InfoComplementariaId": map[string]any{"Id": 51},
-		"Dato": `{"PaisId":48,"DepartamentoId":260,"CiudadId":824,"ViaId":12,` +
+		"Dato": `{"dato":{"PaisId":48,"DepartamentoId":260,"CiudadId":824,"ViaId":12,` +
 			`"Via":"CALLE","DetalleVia":"10","NumeroCruce":"20","PlacaPuerta":"30",` +
 			`"InteriorId":null,"Interior":"","DetalleInterior":"","Direccion":"CALLE 10 # 20 - 30",` +
-			`"Extra":"se conserva"}`,
+			`"Extra":"se conserva"}}`,
 		"Activo": true,
 	}
 	catalogos := &catalogosCaracterizacionFake{
@@ -1041,9 +1041,13 @@ func TestCaracterizacionNaturalMezclaDireccionDian(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Registrar no debe fallar: %v", err)
 	}
-	var dato map[string]any
-	if err := json.Unmarshal([]byte(fake.info[200]["Dato"].(string)), &dato); err != nil {
+	var envoltorio map[string]any
+	if err := json.Unmarshal([]byte(fake.info[200]["Dato"].(string)), &envoltorio); err != nil {
 		t.Fatalf("dato inválido: %v", err)
+	}
+	dato, ok := envoltorio["dato"].(map[string]any)
+	if !ok {
+		t.Fatalf("se esperaba el envoltorio dato: %+v", envoltorio)
 	}
 	if dato["DetalleVia"] != "11" || dato["NumeroCruce"] != "21" || dato["Extra"] != "se conserva" {
 		t.Fatalf("no se mezcló la dirección: %+v", dato)

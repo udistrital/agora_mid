@@ -129,6 +129,64 @@ func TestConsultaProveedorNaturalCompleta(t *testing.T) {
 	}
 }
 
+func TestConsultaProveedorDesenvuelveDatoHistorico(t *testing.T) {
+	crud := crudConsultaNaturalCompleto()
+	crud.info = append(crud.info,
+		map[string]any{
+			"Id": 1002, "TerceroId": map[string]any{"Id": 320521},
+			"InfoComplementariaId": map[string]any{
+				"Id": 45, "CodigoAbreviacion": "HIJOS", "TipoDeDato": "",
+				"GrupoInfoComplementariaId": map[string]any{
+					"Id": 9, "CodigoAbreviacion": "Grupo_9",
+				},
+			},
+			"Dato": `{"value":"Si"}`, "Activo": true,
+		},
+		map[string]any{
+			"Id": 1003, "TerceroId": map[string]any{"Id": 320521},
+			"InfoComplementariaId": map[string]any{
+				"Id": 55, "CodigoAbreviacion": "LUGAR_RESIDENCIA", "TipoDeDato": "",
+				"GrupoInfoComplementariaId": map[string]any{
+					"Id": 10, "CodigoAbreviacion": "Grupo_10",
+				},
+			},
+			"Dato": `{"value":"824"}`, "Activo": true,
+		},
+		map[string]any{
+			"Id": 1004, "TerceroId": map[string]any{"Id": 320521},
+			"InfoComplementariaId": map[string]any{
+				"Id": 308, "CodigoAbreviacion": "EPS", "TipoDeDato": "",
+				"GrupoInfoComplementariaId": map[string]any{
+					"Id": 50, "CodigoAbreviacion": "V",
+				},
+			},
+			"Dato": `{"dato":429}`, "Activo": true,
+		},
+	)
+	servicio := servicioConsultaPrueba(t, crud)
+
+	resultado, err := servicio.Consultar(context.Background(),
+		models.ConsultaProveedorRequest{TerceroId: 320521})
+	if err != nil {
+		t.Fatalf("Consultar: %v", err)
+	}
+	info := resultado.Data["InfoComplementariaTercero"].([]map[string]any)
+	porCodigo := map[string]any{}
+	for _, item := range info {
+		codigo, _ := item["CodigoInfoComplementaria"].(string)
+		porCodigo[codigo] = item["Dato"]
+	}
+	if porCodigo["HIJOS"] != true {
+		t.Errorf("HIJOS = %#v, esperado true", porCodigo["HIJOS"])
+	}
+	if porCodigo["LUGAR_RESIDENCIA"] != int64(824) {
+		t.Errorf("LUGAR_RESIDENCIA = %#v, esperado 824", porCodigo["LUGAR_RESIDENCIA"])
+	}
+	if porCodigo["EPS"] != float64(429) {
+		t.Errorf("EPS = %#v, esperado 429", porCodigo["EPS"])
+	}
+}
+
 func TestConsultaProveedorPorDocumento(t *testing.T) {
 	crud := crudConsultaNaturalCompleto()
 	servicio := servicioConsultaPrueba(t, crud)

@@ -391,6 +391,23 @@ campos omitidos. No SHALL borrar cuentas ni contactos.
 - **WHEN** el cliente envía `POST` sin `CuentaBancaria`
 - **THEN** el MID responde `400`.
 
+### Requirement: Formato persistido de autorización de giro y tipo de conformación
+
+`AUTORIZACION_GIRO` SHALL persistirse como `{"dato": bool}`.
+`TIPO_CONF_CUENTA` SHALL persistirse como `{"dato": "<valor>"}`.
+
+`consulta_proveedor` SHALL devolver ambos valores desenvueltos.
+
+#### Scenario: Autorización de giro
+
+- **WHEN** llega `AutorizacionGiro: true`
+- **THEN** `terceros_crud` guarda `{"dato": true}`
+
+#### Scenario: Tipo de conformación
+
+- **WHEN** llega `TipoConformacionCuenta: "INDIVIDUAL_PRINCIPAL"`
+- **THEN** `terceros_crud` guarda `{"dato": "INDIVIDUAL_PRINCIPAL"}`
+
 ### Requirement: Idempotencia
 
 El sistema SHALL comparar los valores persistidos y la auditoría antes de

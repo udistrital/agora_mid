@@ -434,7 +434,7 @@ func TestCuentaBancariaRegistraNaturalConContactoPagos(t *testing.T) {
 	if len(resultado.Data.InfoComplementariaTercero) != 1 {
 		t.Fatalf("info complementaria = %+v", resultado.Data.InfoComplementariaTercero)
 	}
-	if len(crud.info) != 1 || fmt.Sprint(decodificarDato(crud.info[0]["Dato"])) != "true" {
+	if len(crud.info) != 1 || crud.info[0]["Dato"] != `{"dato":true}` {
 		t.Errorf("info complementaria persistida = %+v", crud.info)
 	}
 	if len(resultado.Avisos) != 3 {
@@ -616,7 +616,7 @@ func TestCuentaBancariaJuridicaEscribeTipoConformacion(t *testing.T) {
 		t.Fatalf("info = %+v", resultado.Data.InfoComplementariaTercero)
 	}
 	if len(crud.info) != 1 ||
-		fmt.Sprint(decodificarDato(crud.info[0]["Dato"])) != "INDIVIDUAL_PRINCIPAL" {
+		crud.info[0]["Dato"] != `{"dato":"INDIVIDUAL_PRINCIPAL"}` {
 		t.Errorf("info persistida = %+v", crud.info)
 	}
 }

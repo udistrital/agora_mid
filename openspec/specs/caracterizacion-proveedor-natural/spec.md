@@ -564,6 +564,37 @@ fallo.
 - **THEN** agrega un aviso `ambiguous_match`
 - **AND** la respuesta sigue siendo `200` o `201`
 
+### Requirement: Formato persistido de InfoComplementariaTercero
+
+El MID SHALL aceptar `Dato` con el tipo lógico del payload y SHALL escribir en
+`terceros_crud` la forma histórica del grupo:
+
+| Grupo / código | Forma persistida |
+|---|---|
+| Opciones de `Grupo_1`, `Grupo_2`, `Grupo_3`, `Grupo_6`, `IDENTIDAD_GENERO` y `ORIENTACION_SEXUAL` | `""` |
+| Booleanos de `Grupo_9` | `{"value": "Si"}` / `{"value": "No"}` |
+| `NUMERO_HIJOS` | `{"value": n}` |
+| `LUGAR_RESIDENCIA` | `{"value": "<Id>"}` |
+| `DIRECCIÓN` | `{"dato": {...}}` |
+| `DISCAPACIDAD` | `{"value": "<Código de la opción>"}` |
+| `EPS` | `{"dato": <Id>}` |
+| `AUTORIZACION_GIRO` y `APLICA_RUP` | `{"dato": bool}` |
+| `SITIO_WEB` | `{"dato": "..."}` |
+| Códigos de `PROVEEDOR_NATURAL` sin tipo | `{"dato": <valor>}` |
+
+`consulta_proveedor` SHALL devolver el valor desenvuelto.
+
+#### Scenario: Booleano de Grupo_9
+
+- **WHEN** llega `HIJOS` con `Dato: true`
+- **THEN** `terceros_crud` guarda `{"value": "Si"}`
+- **AND** `consulta_proveedor` devuelve `Dato: true`
+
+#### Scenario: Migración de formato
+
+- **WHEN** el registro existente tiene `Dato: false` y llega el mismo valor
+- **THEN** el MID actualiza el registro a `{"value": "No"}`
+
 ### Requirement: Idempotencia
 
 Repetir el mismo payload SHALL reutilizar las entidades existentes y SHALL NOT

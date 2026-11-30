@@ -797,7 +797,10 @@ func (s CaracterizacionJuridicaService) prepararCargoRepresentante(
 			Kind:    "ambiguous_match",
 		}
 	}
-	datoJSON, err := json.Marshal(representante.cargoID)
+	datoPersistido := valorPersistidoInfoComplementaria(
+		"CARGO_REPRESENTANTE", s.GrupoProveedorJuridico, representante.cargoID,
+	)
+	datoJSON, err := json.Marshal(datoPersistido)
 	if err != nil {
 		return planInfoComplementaria{}, nil, errorCaracterizacion(500,
 			"No fue posible serializar el cargo del representante", err)

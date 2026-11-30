@@ -793,7 +793,13 @@ func (s CaracterizacionNaturalService) prepararInfoComplementaria(
 	if err := s.validarDatoPorCodigo(ctx, detalle.Codigo, dato, indice); err != nil {
 		return planInfoComplementaria{}, err
 	}
-	datoJSON, err := json.Marshal(dato)
+	datoLogico, datoPersistido, err := s.prepararDatoPersistidoInfoComplementaria(
+		ctx, detalle, dato, indice,
+	)
+	if err != nil {
+		return planInfoComplementaria{}, err
+	}
+	datoJSON, err := json.Marshal(datoPersistido)
 	if err != nil {
 		return planInfoComplementaria{}, errorCaracterizacion(400,
 			fmt.Sprintf("InfoComplementariaTercero[%d].Dato no se pudo serializar", indice), err)
@@ -803,11 +809,42 @@ func (s CaracterizacionNaturalService) prepararInfoComplementaria(
 		infoComplementariaID: detalle.Id,
 		codigo:               detalle.Codigo,
 		codigoGrupo:          detalle.CodigoGrupo,
-		dato:                 dato,
+		dato:                 datoLogico,
 		datoJSON:             string(datoJSON),
 		padreID:              item.InfoComplementariaTerceroPadreId,
 		ambiguo:              detalle.Ambiguo,
 	}, nil
+}
+
+// prepararDatoPersistidoInfoComplementaria convierte el valor recibido en el
+// valor lógico que usa el MID y en la representación histórica de
+// terceros_crud. DISCAPACIDAD necesita resolver el Id de la opción a su código
+// porque el histórico guarda el código, no el Id.
+func (s CaracterizacionNaturalService) prepararDatoPersistidoInfoComplementaria(
+	ctx context.Context,
+	detalle InfoComplementariaResuelta,
+	dato any,
+	indice int,
+) (any, any, error) {
+	logico := dato
+	if normalizarCodigoInfoComplementaria(detalle.Codigo) == "DISCAPACIDAD" {
+		id, ok := datoEntero(dato)
+		if !ok || id <= 0 {
+			return nil, nil, errorCaracterizacion(400,
+				fmt.Sprintf("InfoComplementariaTercero[%d].Dato para DISCAPACIDAD debe ser un Id de opción", indice), nil)
+		}
+		opcion, existe, err := s.Catalogos.InfoComplementariaPorID(ctx, id)
+		if err != nil {
+			return nil, nil, errorDependencia(ctx, err)
+		}
+		if !existe || !opcion.Activo || strings.TrimSpace(opcion.Codigo) == "" {
+			return nil, nil, errorCaracterizacion(400,
+				fmt.Sprintf("InfoComplementariaTercero[%d].Dato para DISCAPACIDAD no es una opción activa", indice), nil)
+		}
+		logico = opcion.Codigo
+	}
+	persistido := valorPersistidoInfoComplementaria(detalle.Codigo, detalle.CodigoGrupo, logico)
+	return logico, persistido, nil
 }
 
 func (s CaracterizacionNaturalService) validarDatoPorCodigo(
@@ -1580,7 +1617,7 @@ func (s CaracterizacionNaturalService) escribirInfoComplementaria(
 			"Activo":               true,
 		}
 		if item.padreID != nil {
-			payload["InfoComplementariaTerceroPadreId"] = map[string]any{"Id": *item.padreID}
+			payload["InfoCompleTerceroPadreId"] = map[string]any{"Id": *item.padreID}
 		}
 		var respuesta map[string]any
 		ok, status, err := Post(ctx, endpointInfoComplementariaTercero, payload, &respuesta)
@@ -1625,31 +1662,28 @@ func (s CaracterizacionNaturalService) escribirInfoComplementaria(
 		return registrada, "", aviso, errorDependencia(ctx,
 			errors.New("la respuesta de info_complementaria_tercero no contiene el Id esperado"))
 	}
-	datoExistente := decodificarDato(registro["Dato"])
-	datoFinal := fusionarDato(datoExistente, item.dato)
-	datoJSON := item.datoJSON
-	if !datoIgual(datoFinal, item.dato) {
-		bytes, err := json.Marshal(datoFinal)
-		if err != nil {
-			return registrada, "", aviso, errorCaracterizacion(400,
-				"No fue posible serializar el dato de caracterización", err)
-		}
-		datoJSON = string(bytes)
-	}
-	padreIgual := idDeRelacion(registro["InfoComplementariaTerceroPadreId"]) == idDeRelacionOpcional(item.padreID)
-	if datoIgual(datoExistente, datoFinal) && padreIgual {
+	datoExistenteRaw := decodificarDato(registro["Dato"])
+	datoExistente := valorLogicoInfoComplementaria(item.codigo, item.codigoGrupo, datoExistenteRaw)
+	datoFinal, datoPersistido := valorFinalInfoComplementaria(item, registro)
+	padreIgual := padreInfoComplementariaDe(registro) == idDeRelacionOpcional(item.padreID)
+	if datoInfoComplementariaIgual(datoExistenteRaw, datoExistente, datoFinal, datoPersistido) && padreIgual {
 		registrada.Id = id
-		registrada.Dato = datoExistente
+		registrada.Dato = datoFinal
 		registrada.InfoComplementariaTerceroPadreId = item.padreID
 		return registrada, "reutilizado", aviso, nil
 	}
+	bytes, err := json.Marshal(datoPersistido)
+	if err != nil {
+		return registrada, "", aviso, errorCaracterizacion(400,
+			"No fue posible serializar el dato de caracterización", err)
+	}
 
 	payload := clonarPayload(registro)
-	payload["Dato"] = datoJSON
+	payload["Dato"] = string(bytes)
 	payload["TerceroId"] = map[string]any{"Id": terceroID}
 	payload["InfoComplementariaId"] = map[string]any{"Id": item.infoComplementariaID}
 	if item.padreID != nil {
-		payload["InfoComplementariaTerceroPadreId"] = map[string]any{"Id": *item.padreID}
+		payload["InfoCompleTerceroPadreId"] = map[string]any{"Id": *item.padreID}
 	}
 	ok, status, err = Put(ctx, fmt.Sprintf("%s/%d", endpointInfoComplementariaTercero, id), payload, &map[string]any{})
 	if err != nil {
@@ -1733,7 +1767,10 @@ func (s CaracterizacionNaturalService) escribirOpcionInfoComplementaria(
 			}
 		}
 		accion := "reutilizado"
-		if datoActual, ok := decodificarDato(registro["Dato"]).(string); !ok || datoActual != "" {
+		datoActualRaw := decodificarDato(registro["Dato"])
+		datoActual := valorLogicoInfoComplementaria(item.codigo, item.codigoGrupo, datoActualRaw)
+		datoPersistido := valorPersistidoInfoComplementaria(item.codigo, item.codigoGrupo, item.dato)
+		if !datoInfoComplementariaIgual(datoActualRaw, datoActual, item.dato, datoPersistido) {
 			if err := s.actualizarDatoInfoComplementaria(ctx, terceroID, id, item, registro); err != nil {
 				return registrada, "", nil, err
 			}
@@ -1763,7 +1800,7 @@ func (s CaracterizacionNaturalService) escribirOpcionInfoComplementaria(
 		"Activo":               true,
 	}
 	if item.padreID != nil {
-		payload["InfoComplementariaTerceroPadreId"] = map[string]any{"Id": *item.padreID}
+		payload["InfoCompleTerceroPadreId"] = map[string]any{"Id": *item.padreID}
 	}
 	var respuesta map[string]any
 	ok, status, err := Post(ctx, endpointInfoComplementariaTercero, payload, &respuesta)
@@ -1973,22 +2010,18 @@ func (s CaracterizacionNaturalService) escribirInfoComplementariaPorID(
 		return registrada, "", nil, errorCaracterizacion(409,
 			"El registro de info_complementaria_tercero está inactivo", nil)
 	}
-	datoFinal := fusionarDato(decodificarDato(registro["Dato"]), item.dato)
-	datoJSON := item.datoJSON
-	if !datoIgual(datoFinal, item.dato) {
-		bytes, err := json.Marshal(datoFinal)
-		if err != nil {
-			return registrada, "", nil, errorCaracterizacion(400,
-				"No fue posible serializar el dato de caracterización", err)
-		}
-		datoJSON = string(bytes)
+	datoFinal, datoPersistido := valorFinalInfoComplementaria(item, registro)
+	bytes, err := json.Marshal(datoPersistido)
+	if err != nil {
+		return registrada, "", nil, errorCaracterizacion(400,
+			"No fue posible serializar el dato de caracterización", err)
 	}
 	payload := clonarPayload(registro)
-	payload["Dato"] = datoJSON
+	payload["Dato"] = string(bytes)
 	payload["TerceroId"] = map[string]any{"Id": terceroID}
 	payload["InfoComplementariaId"] = map[string]any{"Id": item.infoComplementariaID}
 	if item.padreID != nil {
-		payload["InfoComplementariaTerceroPadreId"] = map[string]any{"Id": *item.padreID}
+		payload["InfoCompleTerceroPadreId"] = map[string]any{"Id": *item.padreID}
 	}
 	ok, status, err = Put(ctx,
 		fmt.Sprintf("%s/%d", endpointInfoComplementariaTercero, *item.id),

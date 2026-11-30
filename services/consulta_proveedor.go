@@ -451,24 +451,27 @@ func (s ConsultaProveedorService) listarInfoComplementaria(
 			continue
 		}
 		info := map[string]any{}
+		codigo := ""
+		grupo := ""
 		if objeto, ok := registro["InfoComplementariaId"].(map[string]any); ok {
 			info["InfoComplementariaId"] = idDeRelacion(objeto["Id"])
-			info["CodigoInfoComplementaria"] = objeto["CodigoAbreviacion"]
+			codigo, _ = objeto["CodigoAbreviacion"].(string)
+			info["CodigoInfoComplementaria"] = codigo
 			info["TipoDeDato"] = objeto["TipoDeDato"]
-			if grupo, ok := objeto["GrupoInfoComplementariaId"].(map[string]any); ok {
-				info["CodigoGrupoInfoComplementaria"] = grupo["CodigoAbreviacion"]
+			if grupoObjeto, ok := objeto["GrupoInfoComplementariaId"].(map[string]any); ok {
+				grupo, _ = grupoObjeto["CodigoAbreviacion"].(string)
+				info["CodigoGrupoInfoComplementaria"] = grupo
 			}
 		} else {
 			info["InfoComplementariaId"] = idDeRelacion(registro["InfoComplementariaId"])
 		}
 		info["Id"] = idDeMapa(registro)
-		info["Dato"] = decodificarDato(registro["Dato"])
+		info["Dato"] = valorLogicoInfoComplementaria(
+			codigo, grupo, decodificarDato(registro["Dato"]),
+		)
 		info["Activo"] = true
-		if padre, ok := registro["InfoCompleTerceroPadreId"]; ok && padre != nil {
-			info["InfoComplementariaTerceroPadreId"] = idDeRelacion(padre)
-		}
-		if padre, ok := registro["InfoComplementariaTerceroPadreId"]; ok && padre != nil {
-			info["InfoComplementariaTerceroPadreId"] = idDeRelacion(padre)
+		if padre := padreInfoComplementariaDe(registro); padre > 0 {
+			info["InfoComplementariaTerceroPadreId"] = padre
 		}
 		salida = append(salida, info)
 	}
