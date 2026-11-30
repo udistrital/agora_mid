@@ -1085,6 +1085,9 @@ func TestWriteInboundFalloRecuperacionTolerante(t *testing.T) {
 	if aCadena(res.Data["Id"]) != "100" {
 		t.Errorf("la raíz debe materializarse pese al fallo tolerado; data=%+v", res.Data)
 	}
+	if len(ll) != 1 || ll[0].servicio != "raiz" {
+		t.Errorf("la entidad referida no debe materializarse tras fallar su recuperación; llamadas=%+v", ll)
+	}
 }
 
 // fail: el fallo de la recuperación aborta la cascada con *errorFatalEscritura.
@@ -1099,5 +1102,8 @@ func TestWriteInboundFalloRecuperacionEstricto(t *testing.T) {
 	}
 	if contieneTexto(err.Error(), "crud caído") {
 		t.Errorf("el error fatal no debe exponer el mensaje interno del CRUD; err=%v", err)
+	}
+	if len(ll) != 0 {
+		t.Errorf("no debe materializarse ninguna entidad cuando falla la recuperación en modo estricto; llamadas=%+v", ll)
 	}
 }
