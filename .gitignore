@@ -1,6 +1,7 @@
 # Binarios y salidas de compilación de Go / Beego
 /agora_mid
 /agora_mid.exe
+/main
 /bin/
 /build/
 /dist/
@@ -54,3 +55,18 @@ Desktop.ini
 /swagger/*.html
 /swagger/*.js
 /swagger/*.css
+
+# macOS
+.DS_Store
+
+# Local development files
+lastupdate.tmp
+.vscode/
+.scannerwork/
+
+# Agentes
+.agents/
+.kiro/
+.opencode/
+.github/
+!.github/workflows/
