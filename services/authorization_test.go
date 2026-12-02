@@ -60,9 +60,8 @@ func TestAuthorizationPropagation(t *testing.T) {
 			defer server.Close()
 
 			// La clave coincide con la clave privada utilizada por utils_oas/v2.0.2.
-			ctx := context.WithValue(
+			ctx := WithAuthorization(
 				context.Background(),
-				"Authorization",
 				expectedAuthorization,
 			)
 

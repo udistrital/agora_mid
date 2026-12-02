@@ -46,7 +46,12 @@ func (c *ProveedorNaturalController) Post() {
 		return
 	}
 
-	data, creado, err := services.RegistrarProveedorNatural(c.Ctx.Request.Context(), in)
+	ctx := services.WithAuthorization(
+		c.Ctx.Request.Context(),
+		c.Ctx.Request.Header.Get("Authorization"),
+	)
+
+	data, creado, err := services.RegistrarProveedorNatural(ctx, in)
 	if err != nil {
 		// Error público neutro; el host de los CRUD no aparece en el mensaje.
 		c.responder(http.StatusInternalServerError, err.Error(), nil)
