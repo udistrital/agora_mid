@@ -821,7 +821,10 @@ func (s CuentaBancariaService) materializarContactoPago(
 			return 0, "", aviso, errorCuentaBancaria(409,
 				"El contacto de pago está inactivo y no se puede reutilizar", nil)
 		}
-		payload := payloadContactoPago(terceroID, proveedorID, s.Config.PropositoContactoPago, entrada)
+		payload := aplicarAuditoriaAlta(
+			payloadContactoPago(terceroID, proveedorID, s.Config.PropositoContactoPago, entrada),
+			terceroID,
+		)
 		payload["Activo"] = true
 		var respuesta map[string]any
 		ok, status, err := PostProveedores(ctx, endpointContacto, payload, &respuesta)
@@ -1123,7 +1126,10 @@ func (s CuentaBancariaService) materializarCuentaBancaria(
 		return registrada, "actualizado", aviso, nil
 	}
 
-	payload := payloadCuentaBancaria(terceroID, proveedorID, contactoID, entrada)
+	payload := aplicarAuditoriaAlta(
+		payloadCuentaBancaria(terceroID, proveedorID, contactoID, entrada),
+		terceroID,
+	)
 	payload["EntidadBancariaId"] = entidadID
 	payload["TipoCuentaId"] = tipoID
 	payload["NumeroCuenta"] = numeroCuenta

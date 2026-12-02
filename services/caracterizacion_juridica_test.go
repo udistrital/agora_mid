@@ -328,11 +328,16 @@ func TestCaracterizacionJuridicaPostCompleto(t *testing.T) {
 	verificarUsuarioModificacion(t, "proveedor jurídico", fake.proveedores[proveedorID], 101)
 	verificarUsuarioModificacion(t, "proveedor_juridico", fake.juridicos[proveedorID], 101)
 	verificarUsuarioModificacion(t, "representacion", fake.representaciones[resultado.Data.Representacion.Id], 101)
+	verificarUsuarioCreacion(t, "proveedor jurídico", fake.proveedores[proveedorID], 101)
+	verificarUsuarioCreacion(t, "proveedor_juridico", fake.juridicos[proveedorID], 101)
+	verificarUsuarioCreacion(t, "representacion", fake.representaciones[resultado.Data.Representacion.Id], 101)
 	for _, contacto := range resultado.Data.Contacto {
 		verificarUsuarioModificacion(t, "contacto jurídico", fake.contactos[contacto.Id], 101)
+		verificarUsuarioCreacion(t, "contacto jurídico", fake.contactos[contacto.Id], 101)
 	}
 	for _, actividad := range resultado.Data.ActividadEconomicaProveedor {
 		verificarUsuarioModificacion(t, "actividad jurídica", fake.actividades[actividad.Id], 101)
+		verificarUsuarioCreacion(t, "actividad jurídica", fake.actividades[actividad.Id], 101)
 	}
 }
 

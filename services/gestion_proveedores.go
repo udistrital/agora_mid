@@ -63,10 +63,21 @@ func GetOneProveedores(ctx context.Context, endpoint string, target any) (ok boo
 
 // aplicarUsuarioModificacion registra en el payload el tercero que ejecuta la
 // escritura. El CRUD no lo llena por sí solo y, en los PUT, lo sobrescribe con
-// el valor recibido; por eso debe enviarse tanto en altas como en
-// actualizaciones.
+// el valor recibido; por eso debe enviarse en las actualizaciones. En las
+// altas se usa aplicarAuditoriaAlta para registrar también la creación.
 func aplicarUsuarioModificacion(payload map[string]any, terceroID int64) map[string]any {
 	if payload != nil && terceroID > 0 {
+		payload["UsuarioModificacionId"] = terceroID
+	}
+	return payload
+}
+
+// aplicarAuditoriaAlta registra el tercero como creador y modificador de un
+// registro nuevo. Los PUT deben conservar el UsuarioCreacionId existente y
+// limitarse a actualizar UsuarioModificacionId.
+func aplicarAuditoriaAlta(payload map[string]any, terceroID int64) map[string]any {
+	if payload != nil && terceroID > 0 {
+		payload["UsuarioCreacionId"] = terceroID
 		payload["UsuarioModificacionId"] = terceroID
 	}
 	return payload

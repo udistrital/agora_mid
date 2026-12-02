@@ -867,6 +867,7 @@ func proveedorConsulta(proveedor map[string]any) map[string]any {
 		"DescripcionPortafolio": proveedor["DescripcionPortafolio"],
 		"Consentimiento":        proveedor["Consentimiento"],
 		"Activo":                proveedor["Activo"],
+		"UsuarioCreacionId":     proveedor["UsuarioCreacionId"],
 		"UsuarioModificacionId": proveedor["UsuarioModificacionId"],
 		"FechaCreacion":         proveedor["FechaCreacion"],
 		"FechaModificacion":     proveedor["FechaModificacion"],

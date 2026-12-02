@@ -539,7 +539,7 @@ func (s CaracterizacionJuridicaService) resolverProveedor(
 	if plan.consentimiento != nil {
 		consentimiento = *plan.consentimiento
 	}
-	payload := aplicarUsuarioModificacion(map[string]any{
+	payload := aplicarAuditoriaAlta(map[string]any{
 		"TipoProveedor":  s.TipoProveedorJuridico,
 		"TerceroId":      terceroID,
 		"Consentimiento": consentimiento,
@@ -1718,7 +1718,7 @@ func (s CaracterizacionJuridicaService) escribirProveedorJuridico(
 		"Activo": true,
 	}
 	aplicarCamposProveedorJuridico(payload, plan)
-	aplicarUsuarioModificacion(payload, terceroID)
+	aplicarAuditoriaAlta(payload, terceroID)
 	ok, status, err = PostProveedores(ctx, endpointProveedorJuridico, payload, &map[string]any{})
 	if err != nil {
 		return nil, "", errorEscrituraCaracterizacion(ctx, status, err, "crear proveedor_juridico")
@@ -1932,7 +1932,7 @@ func (s CaracterizacionJuridicaService) escribirRepresentacion(
 		return idDeMapa(mismoInactivo), "actualizado", nil, nil
 	}
 
-	payload := aplicarUsuarioModificacion(map[string]any{
+	payload := aplicarAuditoriaAlta(map[string]any{
 		"ProveedorId":     map[string]any{"Id": proveedorID},
 		"RepresentanteId": representante.terceroID,
 		"Activo":          true,

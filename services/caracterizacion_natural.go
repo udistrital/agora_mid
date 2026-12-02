@@ -1370,13 +1370,12 @@ func (s CaracterizacionNaturalService) resolverProveedor(
 	if plan.consentimiento != nil {
 		consentimiento = *plan.consentimiento
 	}
-	payload := map[string]any{
-		"TipoProveedor":         s.TipoProveedorNatural,
-		"TerceroId":             terceroID,
-		"Consentimiento":        consentimiento,
-		"Activo":                true,
-		"UsuarioModificacionId": terceroID,
-	}
+	payload := aplicarAuditoriaAlta(map[string]any{
+		"TipoProveedor":  s.TipoProveedorNatural,
+		"TerceroId":      terceroID,
+		"Consentimiento": consentimiento,
+		"Activo":         true,
+	}, terceroID)
 	if plan.descripcion != nil {
 		payload["DescripcionPortafolio"] = *plan.descripcion
 	}
@@ -2197,7 +2196,7 @@ func (s CaracterizacionNaturalService) escribirProveedorNatural(
 		"Activo": true,
 	}
 	aplicarCamposProveedorNatural(payload, in)
-	aplicarUsuarioModificacion(payload, terceroID)
+	aplicarAuditoriaAlta(payload, terceroID)
 	ok, status, err = PostProveedores(ctx, endpointProveedorNatural, payload, &map[string]any{})
 	if err != nil {
 		return nil, "", errorEscrituraCaracterizacion(ctx, status, err, "crear proveedor_natural")
@@ -2516,7 +2515,7 @@ func (s CaracterizacionNaturalService) escribirPerfil(
 		return 0, "", aviso, errorCaracterizacion(409,
 			"El perfil del proveedor está inactivo y no se puede reutilizar", nil)
 	}
-	payload := aplicarUsuarioModificacion(map[string]any{
+	payload := aplicarAuditoriaAlta(map[string]any{
 		"ProveedorId": map[string]any{"Id": proveedorID},
 		"PerfilId":    in.PerfilId,
 		"Activo":      true,
@@ -2583,7 +2582,10 @@ func (s CaracterizacionNaturalService) escribirContacto(
 		return 0, "", aviso, errorCaracterizacion(409,
 			"El contacto del proveedor está inactivo y no se puede reutilizar", nil)
 	}
-	payload := payloadContacto(terceroID, proveedorID, in)
+	payload := aplicarAuditoriaAlta(
+		payloadContacto(terceroID, proveedorID, in),
+		terceroID,
+	)
 	payload["Activo"] = true
 	var respuesta map[string]any
 	ok, status, err = PostProveedores(ctx, endpointContacto, payload, &respuesta)
@@ -2773,7 +2775,7 @@ func (s CaracterizacionNaturalService) escribirActividad(
 		return 0, "", aviso, errorCaracterizacion(409,
 			"La actividad económica del proveedor está inactiva y no se puede reutilizar", nil)
 	}
-	payload := aplicarUsuarioModificacion(map[string]any{
+	payload := aplicarAuditoriaAlta(map[string]any{
 		"ProveedorId":          map[string]any{"Id": proveedorID},
 		"ActividadEconomicaId": in.ActividadEconomicaId,
 		"Activo":               true,

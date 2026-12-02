@@ -425,6 +425,9 @@ func TestCuentaBancariaRegistraNaturalConContactoPagos(t *testing.T) {
 	if idDeRelacion(contacto["UsuarioModificacionId"]) != 320521 {
 		t.Errorf("auditoría del contacto = %v", contacto["UsuarioModificacionId"])
 	}
+	if idDeRelacion(contacto["UsuarioCreacionId"]) != 320521 {
+		t.Errorf("creación del contacto = %v", contacto["UsuarioCreacionId"])
+	}
 	cuenta := crud.cuentas[0]
 	if idDeRelacion(cuenta["ProveedorId"]) != 1 ||
 		idDeRelacion(cuenta["ContactoId"]) != idDeMapa(contacto) {
@@ -432,6 +435,9 @@ func TestCuentaBancariaRegistraNaturalConContactoPagos(t *testing.T) {
 	}
 	if idDeRelacion(cuenta["UsuarioModificacionId"]) != 320521 {
 		t.Errorf("auditoría de la cuenta = %v", cuenta["UsuarioModificacionId"])
+	}
+	if idDeRelacion(cuenta["UsuarioCreacionId"]) != 320521 {
+		t.Errorf("creación de la cuenta = %v", cuenta["UsuarioCreacionId"])
 	}
 	if len(resultado.Data.InfoComplementariaTercero) != 1 {
 		t.Fatalf("info complementaria = %+v", resultado.Data.InfoComplementariaTercero)

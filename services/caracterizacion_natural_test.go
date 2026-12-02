@@ -531,6 +531,22 @@ func verificarUsuarioModificacion(
 	}
 }
 
+func verificarUsuarioCreacion(
+	t *testing.T,
+	nombre string,
+	registro map[string]any,
+	esperado int64,
+) {
+	t.Helper()
+	if registro == nil {
+		t.Fatalf("%s no existe", nombre)
+	}
+	if obtenido := idDeRelacion(registro["UsuarioCreacionId"]); obtenido != esperado {
+		t.Fatalf("%s.UsuarioCreacionId = %d, se esperaba %d: %+v",
+			nombre, obtenido, esperado, registro)
+	}
+}
+
 func TestCaracterizacionNaturalRechazaAutorizacionGiroEnDominio2(t *testing.T) {
 	fake := nuevoFakeCaracterizacion()
 	fake.terceros[101] = map[string]any{
@@ -663,6 +679,11 @@ func TestCaracterizacionNaturalCreaTodasLasSecciones(t *testing.T) {
 	verificarUsuarioModificacion(t, "perfil_proveedor", fake.perfiles[300], 101)
 	verificarUsuarioModificacion(t, "contacto", fake.contactos[400], 101)
 	verificarUsuarioModificacion(t, "actividad_economica_proveedor", fake.actividades[500], 101)
+	verificarUsuarioCreacion(t, "proveedor", fake.proveedores[77], 101)
+	verificarUsuarioCreacion(t, "proveedor_natural", fake.naturales[77], 101)
+	verificarUsuarioCreacion(t, "perfil_proveedor", fake.perfiles[300], 101)
+	verificarUsuarioCreacion(t, "contacto", fake.contactos[400], 101)
+	verificarUsuarioCreacion(t, "actividad_economica_proveedor", fake.actividades[500], 101)
 }
 
 func TestCaracterizacionNaturalActualizaParcialSinBorrar(t *testing.T) {
@@ -732,6 +753,12 @@ func TestCaracterizacionNaturalActualizaParcialSinBorrar(t *testing.T) {
 	verificarUsuarioModificacion(t, "proveedor actualizado", fake.proveedores[77], 101)
 	verificarUsuarioModificacion(t, "proveedor_natural actualizado", fake.naturales[77], 101)
 	verificarUsuarioModificacion(t, "contacto actualizado", fake.contactos[400], 101)
+	if idDeRelacion(fake.naturales[77]["UsuarioCreacionId"]) != 0 {
+		t.Errorf("no se debe rellenar UsuarioCreacionId en una fila histórica: %+v", fake.naturales[77])
+	}
+	if idDeRelacion(fake.contactos[400]["UsuarioCreacionId"]) != 0 {
+		t.Errorf("no se debe rellenar UsuarioCreacionId en una fila histórica: %+v", fake.contactos[400])
+	}
 }
 
 func TestCaracterizacionNaturalReemplazaOpcion(t *testing.T) {
