@@ -245,6 +245,57 @@ func TestConsultaProveedorCampoNoSoportado(t *testing.T) {
 	}
 }
 
+func TestConsultaProveedorPorProveedorId(t *testing.T) {
+	crud := crudConsultaNaturalCompleto()
+	servicio := servicioConsultaPrueba(t, crud)
+
+	resultado, err := servicio.Consultar(context.Background(),
+		models.ConsultaProveedorRequest{ProveedorId: 1})
+	if err != nil {
+		t.Fatalf("Consultar: %v", err)
+	}
+	if resultado.Data["TerceroId"] != int64(320521) {
+		t.Errorf("TerceroId = %v", resultado.Data["TerceroId"])
+	}
+	if resultado.Data["TipoProveedor"] != "NATURAL" {
+		t.Errorf("TipoProveedor = %v", resultado.Data["TipoProveedor"])
+	}
+	proveedor, ok := resultado.Data["Proveedor"].(map[string]any)
+	if !ok || idDeMapa(proveedor) != 1 {
+		t.Errorf("Proveedor = %+v", resultado.Data["Proveedor"])
+	}
+}
+
+func TestConsultaProveedorPorProveedorIdNoExiste(t *testing.T) {
+	crud := crudConsultaNaturalCompleto()
+	servicio := servicioConsultaPrueba(t, crud)
+
+	_, err := servicio.Consultar(context.Background(),
+		models.ConsultaProveedorRequest{ProveedorId: 999})
+	consultaErr, ok := err.(*ConsultaProveedorError)
+	if !ok || consultaErr.StatusCode != 404 {
+		t.Fatalf("err = %v, se esperaba 404", err)
+	}
+}
+
+func TestConsultaProveedorRechazaModosMultiples(t *testing.T) {
+	crud := crudConsultaNaturalCompleto()
+	servicio := servicioConsultaPrueba(t, crud)
+
+	casos := []models.ConsultaProveedorRequest{
+		{TerceroId: 320521, ProveedorId: 1},
+		{ProveedorId: 1, TipoDocumentoId: 1, Numero: "1012345678"},
+		{TerceroId: 320521, TipoDocumentoId: 1, Numero: "1012345678"},
+	}
+	for i, caso := range casos {
+		_, err := servicio.Consultar(context.Background(), caso)
+		consultaErr, ok := err.(*ConsultaProveedorError)
+		if !ok || consultaErr.StatusCode != 400 {
+			t.Fatalf("caso %d: err = %v, se esperaba 400", i, err)
+		}
+	}
+}
+
 func TestConsultaProveedorSinProveedor(t *testing.T) {
 	crud := nuevoCrudCuentaFake(320521, 1, 1, 1)
 	crud.proveedor = nil

@@ -110,34 +110,75 @@ func (s ConsultaProveedorService) Consultar(
 			"El servicio de consulta no tiene configurados los catálogos", nil))
 	}
 	buscarPorTercero := req.TerceroId > 0
+	buscarPorProveedor := req.ProveedorId > 0
 	buscarPorDocumento := req.TipoDocumentoId > 0 && strings.TrimSpace(req.Numero) != ""
-	if buscarPorTercero == buscarPorDocumento {
+	modos := 0
+	if buscarPorTercero {
+		modos++
+	}
+	if buscarPorProveedor {
+		modos++
+	}
+	if buscarPorDocumento {
+		modos++
+	}
+	if modos != 1 {
 		return fallar(errorConsultaProveedor(400,
-			"Debe indicar TerceroId o la pareja TipoDocumentoId + Numero, pero no ambas", nil))
+			"Debe indicar TerceroId, ProveedorId o la pareja TipoDocumentoId + Numero, pero solo una", nil))
 	}
 	if err := validarCamposConsulta(req.Fields); err != nil {
 		return fallar(err)
 	}
 
 	var tercero map[string]any
-	if buscarPorTercero {
-		encontrado, err := s.consultarTerceroConsulta(ctx, req.TerceroId)
+	var proveedor map[string]any
+	var avisoProveedor *responses.RelationError
+	var terceroID int64
+	var err error
+
+	if buscarPorProveedor {
+		encontrado, err := s.consultarProveedorPorID(ctx, req.ProveedorId)
 		if err != nil {
 			return fallar(err)
 		}
-		tercero = encontrado
+		proveedor = encontrado
+		terceroID = idDeRelacion(proveedor["TerceroId"])
+		if terceroID <= 0 {
+			return fallar(errorDependenciaConsulta(ctx,
+				errors.New("el proveedor no contiene un TerceroId válido")))
+		}
+		encontradoTercero, err := s.consultarTerceroConsulta(ctx, terceroID)
+		if err != nil {
+			return fallar(err)
+		}
+		tercero = encontradoTercero
 	} else {
-		encontrado, aviso, err := s.resolverTerceroPorDocumento(ctx, req.TipoDocumentoId, req.Numero)
+		if buscarPorTercero {
+			encontrado, err := s.consultarTerceroConsulta(ctx, req.TerceroId)
+			if err != nil {
+				return fallar(err)
+			}
+			tercero = encontrado
+		} else {
+			encontrado, aviso, err := s.resolverTerceroPorDocumento(ctx, req.TipoDocumentoId, req.Numero)
+			if err != nil {
+				return fallar(err)
+			}
+			tercero = encontrado
+			if aviso != nil {
+				resultado.Avisos = append(resultado.Avisos, *aviso)
+			}
+		}
+		terceroID = idDeMapa(tercero)
+		proveedor, avisoProveedor, err = s.resolverProveedorConsulta(ctx, terceroID)
 		if err != nil {
 			return fallar(err)
 		}
-		tercero = encontrado
-		if aviso != nil {
-			resultado.Avisos = append(resultado.Avisos, *aviso)
+		if avisoProveedor != nil {
+			resultado.Avisos = append(resultado.Avisos, *avisoProveedor)
 		}
 	}
 
-	terceroID := idDeMapa(tercero)
 	resultado.Data["TerceroId"] = terceroID
 	terceroActivo, _ := tercero["Activo"].(bool)
 	resultado.Data["DatosBasicos"] = datosBasicosConsulta(tercero)
@@ -153,14 +194,6 @@ func (s ConsultaProveedorService) Consultar(
 		return fallar(err)
 	}
 	resultado.Data["InfoComplementariaTercero"] = info
-
-	proveedor, avisoProveedor, err := s.resolverProveedorConsulta(ctx, terceroID)
-	if err != nil {
-		return fallar(err)
-	}
-	if avisoProveedor != nil {
-		resultado.Avisos = append(resultado.Avisos, *avisoProveedor)
-	}
 
 	tipoProveedor := ""
 	var proveedorNatural map[string]any
@@ -327,6 +360,41 @@ func (s ConsultaProveedorService) consultarTerceroConsulta(
 			errors.New("la respuesta del tercero no contiene el Id esperado"))
 	}
 	return tercero, nil
+}
+
+func (s ConsultaProveedorService) consultarProveedorPorID(
+	ctx context.Context,
+	proveedorID int64,
+) (map[string]any, error) {
+	if proveedorID <= 0 {
+		return nil, errorConsultaProveedor(400,
+			"ProveedorId debe ser un entero positivo", nil)
+	}
+	var proveedor map[string]any
+	ok, status, err := GetOneProveedores(ctx,
+		fmt.Sprintf("%s/%d", endpointProveedor, proveedorID), &proveedor)
+	if err != nil {
+		if status == 404 {
+			return nil, errorConsultaProveedor(404,
+				"No existe un proveedor con el Id indicado", nil)
+		}
+		return nil, errorLecturaConsulta(ctx, status,
+			"No fue posible consultar el proveedor", err)
+	}
+	if !ok {
+		if status == 404 {
+			return nil, errorConsultaProveedor(404,
+				"No existe un proveedor con el Id indicado", nil)
+		}
+		return nil, errorLecturaConsulta(ctx, status,
+			"No fue posible consultar el proveedor", nil)
+	}
+	proveedor = desenvolverData(proveedor)
+	if idDeMapa(proveedor) != proveedorID {
+		return nil, errorDependenciaConsulta(ctx,
+			errors.New("la respuesta del proveedor no contiene el Id esperado"))
+	}
+	return proveedor, nil
 }
 
 func (s ConsultaProveedorService) resolverTerceroPorDocumento(

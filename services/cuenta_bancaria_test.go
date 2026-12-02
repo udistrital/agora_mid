@@ -181,6 +181,8 @@ func (f *crudCuentaFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		escribirJSONCuenta(w, f.tercero)
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/proveedor":
 		escribirJSONCuenta(w, []map[string]any{f.proveedor})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/proveedor/"):
+		f.escribirDetalle(w, f.proveedor, r.URL.Path)
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/contacto":
 		// El CRUD real responde 404 cuando se combina un listado filtrado con
 		// sortby/order. El MID no debe usar esos parámetros en contacto.

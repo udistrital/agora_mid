@@ -16,6 +16,7 @@ La consulta es de solo lectura: no crea, actualiza ni desactiva registros.
 | Incluido | Detalle |
 |---|---|
 | Búsqueda por `TerceroId` | Devuelve el árbol del tercero y su proveedor. |
+| Búsqueda por `ProveedorId` | Devuelve el proveedor exacto y su tercero. |
 | Búsqueda por documento | `TipoDocumentoId` + `Numero` sobre identificaciones activas. |
 | `Fields` | Filtra las secciones devueltas. |
 | Datos del dominio 1 | Tercero e identificaciones activas. |
@@ -50,6 +51,15 @@ La consulta es de solo lectura: no crea, actualiza ni desactiva registros.
     "ContactoPago",
     "Avance"
   ]
+}
+```
+
+### Búsqueda por `ProveedorId`
+
+```json
+{
+  "ProveedorId": 1,
+  "Fields": ["DatosBasicos", "Proveedor", "CuentaBancaria", "Avance"]
 }
 ```
 
@@ -190,13 +200,26 @@ Reglas:
 
 ### Requirement: Modos de búsqueda
 
-El sistema SHALL aceptar `TerceroId` o la pareja `TipoDocumentoId + Numero`.
-SHALL rechazar ambos modos al mismo tiempo o ninguno.
+El sistema SHALL aceptar exactamente uno de estos modos: `TerceroId`,
+`ProveedorId` o la pareja `TipoDocumentoId + Numero`. SHALL rechazar dos o más
+modos al mismo tiempo, o ninguno.
 
 #### Scenario: Búsqueda por TerceroId
 
 - **WHEN** llega `TerceroId` positivo
 - **THEN** el MID consulta el tercero por Id y arma el árbol.
+
+#### Scenario: Búsqueda por ProveedorId
+
+- **WHEN** llega `ProveedorId` positivo
+- **THEN** el MID consulta el proveedor exacto por Id
+- **AND** obtiene su `TerceroId`
+- **AND** arma el árbol con ese proveedor, sin resolver por `TerceroId`.
+
+#### Scenario: Proveedor inexistente
+
+- **WHEN** el `ProveedorId` no existe
+- **THEN** el MID responde `404`.
 
 #### Scenario: Búsqueda por documento
 
@@ -206,12 +229,13 @@ SHALL rechazar ambos modos al mismo tiempo o ninguno.
 
 #### Scenario: Sin criterio
 
-- **WHEN** no llega `TerceroId` ni `TipoDocumentoId + Numero`
+- **WHEN** no llega `TerceroId`, `ProveedorId` ni `TipoDocumentoId + Numero`
 - **THEN** el MID responde `400`.
 
-#### Scenario: Ambos criterios
+#### Scenario: Criterios múltiples
 
-- **WHEN** llegan `TerceroId` y `TipoDocumentoId + Numero`
+- **WHEN** llegan dos o más de `TerceroId`, `ProveedorId` y
+  `TipoDocumentoId + Numero`
 - **THEN** el MID responde `400`.
 
 #### Scenario: Documento inexistente
@@ -331,7 +355,7 @@ La consulta SHALL no escribir en ningún CRUD.
 |---|---|
 | `200` | Consulta exitosa. |
 | `400` | Criterio inválido o `Fields` no soportado. |
-| `404` | Tercero o documento inexistente. |
+| `404` | Tercero, proveedor o documento inexistente. |
 | `502` | Dependencia caída o respuesta inválida. |
 | `504` | Timeout de dependencia. |
 
