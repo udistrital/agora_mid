@@ -114,8 +114,24 @@ func etapaSinRespuesta(ctx context.Context, rerr error) string {
 // completa (que llevaría el query string); solo host y puerto.
 func registrarLogs(servicio, op, metodo, etapa, u string, status int, causa error) {
 	host, puerto := hostPuerto(u)
-	logs.Error("servicio=%s operacion=%s metodo=%s etapa=%s host=%s puerto=%s status=%d causa=%v",
-		servicio, op, metodo, etapa, host, puerto, status, causa)
+	logs.Error("servicio=%s operacion=%s metodo=%s etapa=%s host=%s puerto=%s status=%d causa=%s",
+		servicio, op, metodo, etapa, host, puerto, status, causaSinFiltros(u, causa))
+}
+
+// causaSinFiltros devuelve el texto de la causa sin el query string de la URL.
+// El error de transporte de la librería incluye la URL completa, y el query
+// lleva valores de filtro que no deben aparecer en el log.
+func causaSinFiltros(u string, causa error) string {
+	if causa == nil {
+		return ""
+	}
+	msg := causa.Error()
+	parsed, err := url.Parse(u)
+	if err != nil || parsed.RawQuery == "" {
+		return msg
+	}
+	msg = strings.ReplaceAll(msg, u, parsed.Scheme+"://"+parsed.Host+parsed.Path+"?<filtros omitidos>")
+	return strings.ReplaceAll(msg, parsed.RawQuery, "<filtros omitidos>")
 }
 
 // hostPuerto extrae host y puerto de una URL para el log, sin credenciales ni

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -254,5 +255,115 @@ func TestCotizacionesAislamientoDelHost(t *testing.T) {
 	}
 	if golpeTerceros != 1 || golpeProveedores != 1 {
 		t.Errorf("terceros=%d proveedores=%d, se esperaba 1 y 1", golpeTerceros, golpeProveedores)
+	}
+}
+
+func TestCotizacionesTraduccionDeResultados(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("204 sin contenido es éxito", func(t *testing.T) {
+		srv := servidor(t, http.StatusNoContent, "", nil)
+		defer srv.Close()
+		fijarHostCotizaciones(t, srv.URL+"/v1")
+		var target map[string]any
+		ok, status, err := PutCotizaciones(ctx, "hist_mst_solicitud_cotizacion/1", map[string]any{"Id": 1}, &target)
+		if !ok || status != http.StatusNoContent || err != nil {
+			t.Fatalf("ok=%v status=%d err=%v, se esperaba true/204/nil", ok, status, err)
+		}
+	})
+
+	for _, estado := range []int{http.StatusBadRequest, http.StatusNotFound, http.StatusInternalServerError} {
+		t.Run(fmt.Sprintf("rechazo HTTP %d no puebla target", estado), func(t *testing.T) {
+			srv := servidor(t, estado, `{"Data":{"Id":9},"Success":false}`, nil)
+			defer srv.Close()
+			fijarHostCotizaciones(t, srv.URL+"/v1")
+			var target map[string]any
+			ok, status, err := GetOneCotizaciones(ctx, "hist_mst_solicitud_cotizacion/1", &target)
+			if ok || status != estado || err == nil {
+				t.Fatalf("ok=%v status=%d err=%v, se esperaba false/%d/err", ok, status, err, estado)
+			}
+			if _, publico := err.(*errPublico); !publico {
+				t.Errorf("err = %T, se esperaba *errPublico", err)
+			}
+			if len(target) != 0 {
+				t.Errorf("target poblado con rechazo: %v", target)
+			}
+		})
+	}
+
+	t.Run("cuerpo truncado con éxito HTTP conserva el status remoto", func(t *testing.T) {
+		srv := servidor(t, http.StatusOK, `{"Data": `, nil)
+		defer srv.Close()
+		fijarHostCotizaciones(t, srv.URL+"/v1")
+		var target map[string]any
+		ok, status, err := GetOneCotizaciones(ctx, "hist_mst_solicitud_cotizacion/1", &target)
+		if ok || status != http.StatusOK || err == nil {
+			t.Fatalf("ok=%v status=%d err=%v, se esperaba false/200/err", ok, status, err)
+		}
+		if _, publico := err.(*errPublico); !publico {
+			t.Errorf("err = %T, se esperaba *errPublico", err)
+		}
+	})
+
+	t.Run("servidor cerrado devuelve 500", func(t *testing.T) {
+		srv := servidor(t, http.StatusOK, `{}`, nil)
+		host := srv.URL
+		srv.Close()
+		fijarHostCotizaciones(t, host+"/v1")
+		var target map[string]any
+		ok, status, err := GetOneCotizaciones(ctx, "hist_mst_solicitud_cotizacion/1", &target)
+		if ok || status != http.StatusInternalServerError || err == nil {
+			t.Fatalf("ok=%v status=%d err=%v, se esperaba false/500/err", ok, status, err)
+		}
+	})
+}
+
+func TestCotizacionesContextoCancelado(t *testing.T) {
+	srv := servidor(t, http.StatusOK, `{}`, nil)
+	defer srv.Close()
+	fijarHostCotizaciones(t, srv.URL+"/v1")
+
+	ctx, cancelar := context.WithCancel(context.Background())
+	cancelar()
+
+	var target map[string]any
+	ok, status, err := GetAllCotizaciones(ctx, "hist_mst_solicitud_cotizacion", nil, &target)
+	if ok || status != http.StatusInternalServerError || err == nil {
+		t.Fatalf("ok=%v status=%d err=%v, se esperaba false/500/err", ok, status, err)
+	}
+}
+
+func TestCotizacionesLogYErrorPublico(t *testing.T) {
+	leerLogs := capturarLogs(t)
+	srv := servidor(t, http.StatusOK, `{}`, nil)
+	host := srv.URL
+	addr := srv.Listener.Addr().String()
+	srv.Close()
+	fijarHostCotizaciones(t, host+"/v1")
+
+	var target map[string]any
+	// El filtro lleva un valor sensible que no debe aparecer en el log.
+	q := url.Values{"query": {"Titulo__icontains:SECRETO-85"}}
+	_, _, err := GetAllCotizaciones(context.Background(), "hist_mst_solicitud_cotizacion", q, &target)
+	if err == nil {
+		t.Fatal("se esperaba error")
+	}
+	if strings.Contains(err.Error(), addr) || strings.Contains(err.Error(), "localhost") {
+		t.Errorf("el error público expone el host: %q", err.Error())
+	}
+
+	entradas := leerLogs()
+	if len(entradas) != 1 {
+		t.Fatalf("se esperaba una sola entrada de log, got %d", len(entradas))
+	}
+	e := entradas[0]
+	if e.servicio != servicioCotizaciones {
+		t.Errorf("servicio = %q, se esperaba %q", e.servicio, servicioCotizaciones)
+	}
+	if e.host == "" || e.etapa == "" {
+		t.Errorf("el log debe incluir etapa y host: %q", e.linea)
+	}
+	if strings.Contains(e.linea, "SECRETO-85") {
+		t.Errorf("el log expone un valor de filtro: %q", e.linea)
 	}
 }

@@ -22,18 +22,18 @@
 
 ## 5. Traducción de resultados, cancelación y registro
 
-- [ ] 5.1 Escribir pruebas con `httptest` para la traducción de resultados de cotizaciones: 204 sin cuerpo → `(true, 204, nil)`; rechazo HTTP (400/404/500) → `(false, statusRemoto, errPublico)` sin poblar `target`; cuerpo truncado con éxito HTTP → `(false, statusRemoto, errPublico)`; servidor cerrado antes de la petición → `(false, 500, errPublico)`. Confirmar que fallan sin el service y luego pasan (cubre "Traducción de resultados compartida"). Marcar con comentario de prueba roja mientras estén rojas.
-- [ ] 5.2 Escribir la prueba de cancelación: un `context` cancelado antes de completar devuelve `(false, 500, errPublico)`. Verificar con `go test ./services/ -run 'Cotizaciones'` (cubre "Propagación del contexto de cancelación").
-- [ ] 5.3 Escribir la prueba de log y error público usando el capturador de logs sin variable global: ante un fallo, una sola entrada con `servicio=cotizaciones` y host presente, `err.Error()` sin host/puerto/URL, y la línea de log sin payloads ni valores de filtros. Verificar con `go test ./services/ -run 'Cotizaciones'` (cubre "Error público neutro y registro de la causa").
+- [x] 5.1 Escribir pruebas con `httptest` para la traducción de resultados de cotizaciones: 204 sin cuerpo → `(true, 204, nil)`; rechazo HTTP (400/404/500) → `(false, statusRemoto, errPublico)` sin poblar `target`; cuerpo truncado con éxito HTTP → `(false, statusRemoto, errPublico)`; servidor cerrado antes de la petición → `(false, 500, errPublico)`. Confirmar que fallan sin el service y luego pasan (cubre "Traducción de resultados compartida"). Marcar con comentario de prueba roja mientras estén rojas.
+- [x] 5.2 Escribir la prueba de cancelación: un `context` cancelado antes de completar devuelve `(false, 500, errPublico)`. Verificar con `go test ./services/ -run 'Cotizaciones'` (cubre "Propagación del contexto de cancelación").
+- [x] 5.3 Escribir la prueba de log y error público usando el capturador de logs sin variable global: ante un fallo, una sola entrada con `servicio=cotizaciones` y host presente, `err.Error()` sin host/puerto/URL, y la línea de log sin payloads ni valores de filtros. Verificar con `go test ./services/ -run 'Cotizaciones'` (cubre "Error público neutro y registro de la causa").
 
 ## 6. Verificación de que la spec de parámetros casa con el código
 
-- [ ] 6.1 Cotejar `specs/parametros-crud-cliente/spec.md` contra `services/parametros.go` afirmando que cada requisito corresponde a comportamiento presente: existencia/vigencia (`ParametroExiste`), tipo (`ParametroDeTipo`), resolución por código y tipo con rechazo de `,`/`:` y desambiguación por menor Id (`ResolverParametroPorCodigo`), `404` como ausencia frente a error de dependencia como fallo, y caché con TTL positivo/negativo. Verificar que las pruebas existentes de parámetros siguen pasando con `go test ./services/ -run 'Parametro'` sin modificar el código; anotar cualquier requisito de la spec sin respaldo en el código para corregir la spec antes de cerrar.
+- [x] 6.1 Cotejar `specs/parametros-crud-cliente/spec.md` contra `services/parametros.go` afirmando que cada requisito corresponde a comportamiento presente: existencia/vigencia (`ParametroExiste`), tipo (`ParametroDeTipo`), resolución por código y tipo con rechazo de `,`/`:` y desambiguación por menor Id (`ResolverParametroPorCodigo`), `404` como ausencia frente a error de dependencia como fallo, y caché con TTL positivo/negativo. Verificar que las pruebas existentes de parámetros siguen pasando con `go test ./services/ -run 'Parametro'` sin modificar el código; anotar cualquier requisito de la spec sin respaldo en el código para corregir la spec antes de cerrar.
 
 ## 7. Verificación de integración
 
-- [ ] 7.1 Ejecutar `go build ./...`, `go test ./services/...` y `go vet ./services/...`; verificar que compila, que todas las pruebas de services (terceros, proveedores, cotizaciones y parámetros) pasan y que `vet` está limpio.
-- [ ] 7.2 Ejecutar `openspec validate cotizaciones-cliente-crud --strict` y verificar que el change pasa sin errores.
+- [x] 7.1 Ejecutar `go build ./...`, `go test ./services/...` y `go vet ./services/...`; verificar que compila, que todas las pruebas de services (terceros, proveedores, cotizaciones y parámetros) pasan y que `vet` está limpio.
+- [x] 7.2 Ejecutar `openspec validate cotizaciones-cliente-crud --strict` y verificar que el change pasa sin errores.
 
 ## Workflow follow-up
 
