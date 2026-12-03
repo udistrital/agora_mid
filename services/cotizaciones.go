@@ -1,0 +1,62 @@
+// Package services — service de cotizaciones. Consume el CRUD de cotizaciones
+// leyendo su URL base desde la configuración `CotizacionesCrudHost` y
+// reutilizando las utilidades HTTP compartidas en http_utils.go. Mantiene el
+// mismo contrato que los services de terceros y de proveedores.
+package services
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+
+	beego "github.com/beego/beego/v2/server/web"
+	"github.com/udistrital/utils_oas/v2/request"
+)
+
+// claveHostCotizaciones es la clave de configuración (conf/app.conf) con la URL
+// base del CRUD de cotizaciones, de la forma http://host:puerto/v1.
+const claveHostCotizaciones = "CotizacionesCrudHost"
+
+// servicioCotizaciones identifica este service en los logs.
+const servicioCotizaciones = "cotizaciones"
+
+// Mensajes públicos neutros del service de cotizaciones. No revelan host,
+// puerto ni URL interna.
+const (
+	msgConexionCotizaciones      = "No fue posible conectar con el servicio de cotizaciones"
+	msgProcesarCotizaciones      = "No fue posible procesar la respuesta del servicio de cotizaciones"
+	msgConfiguracionCotizaciones = "El servicio de cotizaciones no está configurado correctamente"
+)
+
+// hostCotizaciones lee la URL base del CRUD de cotizaciones desde la configuración.
+func hostCotizaciones() string {
+	v, _ := beego.AppConfig.String(claveHostCotizaciones)
+	return v
+}
+
+// GetAllCotizaciones lista recursos del CRUD de cotizaciones en el `endpoint`
+// indicado y decodifica la respuesta en `target`. Los parámetros de consulta
+// son opcionales; con nil o vacíos conserva la consulta original del endpoint.
+// El llamador consume `target` solo cuando ok es true.
+func GetAllCotizaciones(ctx context.Context, endpoint string, queryParams url.Values, target any) (ok bool, statusCode int, err error) {
+	u, perr := construirURL(hostCotizaciones(), endpoint, queryParams)
+	if perr != nil {
+		registrarLogs(servicioCotizaciones, "GetAll", http.MethodGet, "construir-url", "", 0, perr)
+		return false, http.StatusInternalServerError, &errPublico{msgConfiguracionCotizaciones}
+	}
+	status, rerr := request.GetWithContext(ctx, u, target)
+	return traducir(ctx, servicioCotizaciones, "GetAll", http.MethodGet, u, status, rerr, msgConexionCotizaciones, msgProcesarCotizaciones)
+}
+
+// GetOneCotizaciones obtiene un único recurso del CRUD de cotizaciones en el
+// `endpoint` del recurso individual (por ejemplo "hist_mst_solicitud_cotizacion/1")
+// y lo decodifica en `target`.
+func GetOneCotizaciones(ctx context.Context, endpoint string, target any) (ok bool, statusCode int, err error) {
+	u, perr := construirURL(hostCotizaciones(), endpoint, nil)
+	if perr != nil {
+		registrarLogs(servicioCotizaciones, "GetOne", http.MethodGet, "construir-url", "", 0, perr)
+		return false, http.StatusInternalServerError, &errPublico{msgConfiguracionCotizaciones}
+	}
+	status, rerr := request.GetWithContext(ctx, u, target)
+	return traducir(ctx, servicioCotizaciones, "GetOne", http.MethodGet, u, status, rerr, msgConexionCotizaciones, msgProcesarCotizaciones)
+}
