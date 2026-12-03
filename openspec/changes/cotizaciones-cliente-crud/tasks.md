@@ -12,13 +12,13 @@
 
 ## 3. Escritura: Post y Put del service de cotizaciones
 
-- [ ] 3.1 Escribir en `services/cotizaciones_test.go` la prueba de `Post` con `httptest`: afirmar una sola petición `POST`, `Content-Type: application/json`, cuerpo recibido igual al enviado, decodificación de la 201 en un `target` distinto y retorno `(true, 201, nil)`; y un caso de payload no serializable (`make(chan int)`) que produce cero peticiones y `(false, 500, errPublico)`. Confirmar que falla por ausencia de `Post` (cubre "Creación de un recurso con target"). Marcar con comentario de prueba roja.
-- [ ] 3.2 Escribir la prueba de `Put` con `httptest`: afirmar que el método HTTP es `PUT` y nunca `PATCH`, una sola petición, y decodificación de la respuesta en `target` con `(true, statusRemoto, nil)`. Confirmar que falla por ausencia de `Put` (cubre "Actualización de un recurso con PUT" y "La actualización no emite PATCH").
-- [ ] 3.3 Implementar `Post` y `Put` en `services/cotizaciones.go` delegando en `request.PostWithContext`/`request.PutWithContext` y en `traducir`. Verificar que `go test ./services/ -run 'Cotizaciones'` pasa 3.1 y 3.2 y retirar los comentarios de prueba roja.
+- [x] 3.1 Escribir en `services/cotizaciones_test.go` la prueba de `Post` con `httptest`: afirmar una sola petición `POST`, `Content-Type: application/json`, cuerpo recibido igual al enviado, decodificación de la 201 en un `target` distinto y retorno `(true, 201, nil)`; y un caso de payload no serializable (`make(chan int)`) que produce cero peticiones y `(false, 500, errPublico)`. Confirmar que falla por ausencia de `Post` (cubre "Creación de un recurso con target"). Marcar con comentario de prueba roja.
+- [x] 3.2 Escribir la prueba de `Put` con `httptest`: afirmar que el método HTTP es `PUT` y nunca `PATCH`, una sola petición, y decodificación de la respuesta en `target` con `(true, statusRemoto, nil)`. Confirmar que falla por ausencia de `Put` (cubre "Actualización de un recurso con PUT" y "La actualización no emite PATCH").
+- [x] 3.3 Implementar `Post` y `Put` en `services/cotizaciones.go` delegando en `request.PostWithContext`/`request.PutWithContext` y en `traducir`. Verificar que `go test ./services/ -run 'Cotizaciones'` pasa 3.1 y 3.2 y retirar los comentarios de prueba roja.
 
 ## 4. Aislamiento del host
 
-- [ ] 4.1 Escribir una prueba con tres `httptest.NewServer` (terceros, proveedores, cotizaciones) que, al invocar una operación de cotizaciones, afirme que solo el servidor de cotizaciones recibe la petición y los otros dos no. Confirmar que falla antes de existir el service y luego pasa (cubre "Aislamiento del host por service").
+- [x] 4.1 Escribir una prueba con tres `httptest.NewServer` (terceros, proveedores, cotizaciones) que, al invocar una operación de cotizaciones, afirme que solo el servidor de cotizaciones recibe la petición y los otros dos no. Confirmar que falla antes de existir el service y luego pasa (cubre "Aislamiento del host por service").
 
 ## 5. Traducción de resultados, cancelación y registro
 

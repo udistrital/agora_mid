@@ -60,3 +60,28 @@ func GetOneCotizaciones(ctx context.Context, endpoint string, target any) (ok bo
 	status, rerr := request.GetWithContext(ctx, u, target)
 	return traducir(ctx, servicioCotizaciones, "GetOne", http.MethodGet, u, status, rerr, msgConexionCotizaciones, msgProcesarCotizaciones)
 }
+
+// PostCotizaciones crea un recurso en el CRUD de cotizaciones enviando `payload`
+// como JSON y decodifica la respuesta en `target`.
+func PostCotizaciones(ctx context.Context, endpoint string, payload any, target any) (ok bool, statusCode int, err error) {
+	u, perr := construirURL(hostCotizaciones(), endpoint, nil)
+	if perr != nil {
+		registrarLogs(servicioCotizaciones, "Post", http.MethodPost, "construir-url", "", 0, perr)
+		return false, http.StatusInternalServerError, &errPublico{msgConfiguracionCotizaciones}
+	}
+	status, rerr := request.PostWithContext(ctx, u, payload, target)
+	return traducir(ctx, servicioCotizaciones, "Post", http.MethodPost, u, status, rerr, msgConexionCotizaciones, msgProcesarCotizaciones)
+}
+
+// PutCotizaciones actualiza un recurso en el CRUD de cotizaciones enviando
+// `payload` como JSON y decodifica la respuesta en `target`. El CRUD reemplaza
+// el registro completo; no existe ruta PATCH.
+func PutCotizaciones(ctx context.Context, endpoint string, payload any, target any) (ok bool, statusCode int, err error) {
+	u, perr := construirURL(hostCotizaciones(), endpoint, nil)
+	if perr != nil {
+		registrarLogs(servicioCotizaciones, "Put", http.MethodPut, "construir-url", "", 0, perr)
+		return false, http.StatusInternalServerError, &errPublico{msgConfiguracionCotizaciones}
+	}
+	status, rerr := request.PutWithContext(ctx, u, payload, target)
+	return traducir(ctx, servicioCotizaciones, "Put", http.MethodPut, u, status, rerr, msgConexionCotizaciones, msgProcesarCotizaciones)
+}
