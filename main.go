@@ -6,8 +6,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	beego "github.com/beego/beego/v2/server/web"
+	"github.com/beego/beego/v2/server/web/filter/cors"
 	apistatus "github.com/udistrital/utils_oas/v2/apiStatusLib"
 	"github.com/udistrital/utils_oas/v2/customerror"
 	"github.com/udistrital/utils_oas/v2/security"
@@ -154,10 +156,35 @@ func main() {
 		beego.BConfig.WebConfig.StaticDir["/swagger"] = "swagger"
 	}
 
+	configurarCORS()
 	apistatus.Init()
 	security.SetSecurityHeaders()
 	beego.ErrorController(&customerror.CustomErrorController{})
 	beego.Run()
+}
+
+// configurarCORS registra el filtro que responde los preflight OPTIONS y
+// agrega los encabezados CORS a las respuestas del MID. Debe ejecutarse antes
+// del router para que un OPTIONS no termine en 404.
+func configurarCORS() {
+	beego.InsertFilter("*", beego.BeforeRouter, cors.Allow(&cors.Options{
+		AllowOrigins: config.CORSAllowedOrigins(beego.BConfig.RunMode),
+		AllowMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowHeaders: []string{
+			"Origin",
+			"Accept",
+			"Content-Type",
+			"Authorization",
+			"User-Agent",
+			"X-Requested-With",
+			"X-CSRFToken",
+			"X-XSRF-TOKEN",
+			"X-Amzn-Trace-Id",
+		},
+		ExposeHeaders:    []string{"Content-Length"},
+		AllowCredentials: true,
+		MaxAge:           12 * time.Hour,
+	}))
 }
 
 // enteroEnvODefecto lee un entero positivo desde el entorno. Si la variable no
