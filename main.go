@@ -10,6 +10,7 @@ import (
 
 	beego "github.com/beego/beego/v2/server/web"
 	"github.com/beego/beego/v2/server/web/filter/cors"
+	beecontext "github.com/beego/beego/v2/server/web/context"
 	apistatus "github.com/udistrital/utils_oas/v2/apiStatusLib"
 	"github.com/udistrital/utils_oas/v2/customerror"
 	"github.com/udistrital/utils_oas/v2/security"
@@ -157,10 +158,29 @@ func main() {
 	}
 
 	configurarCORS()
+	configurarPropagacionAuthorization()
 	apistatus.Init()
 	security.SetSecurityHeaders()
 	beego.ErrorController(&customerror.CustomErrorController{})
 	beego.Run()
+}
+
+// configurarPropagacionAuthorization registra el contexto compartido que
+// permite a los clientes HTTP reenviar el encabezado recibido por el MID.
+func configurarPropagacionAuthorization() {
+	beego.InsertFilter("*", beego.BeforeExec, func(ctx *beecontext.Context) {
+		authorization := ctx.Request.Header.Get("Authorization")
+		if strings.TrimSpace(authorization) == "" {
+			return
+		}
+
+		requestContext := context.WithValue(
+			ctx.Request.Context(),
+			"Authorization",
+			authorization,
+		)
+		ctx.Request = ctx.Request.WithContext(requestContext)
+	})
 }
 
 // configurarCORS registra el filtro que responde los preflight OPTIONS y

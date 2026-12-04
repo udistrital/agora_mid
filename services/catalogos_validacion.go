@@ -99,7 +99,44 @@ func (s CatalogosService) TipoDocumentoExiste(ctx context.Context, id int64) (bo
 
 // LugarExiste comprueba que el lugar exista y esté activo en ubicaciones_crud.
 func (s CatalogosService) LugarExiste(ctx context.Context, id int64) (bool, error) {
-	return s.existe(ctx, "lugar", s.UbicacionesBaseURL, id)
+	if id <= 0 {
+		return false, nil
+	}
+
+	base := strings.TrimRight(strings.TrimSpace(s.UbicacionesBaseURL), "/")
+	if base == "" {
+		return false, fmt.Errorf("no hay URL base configurada para %q", "lugar")
+	}
+
+	clave := "lugar:" + strconv.FormatInt(id, 10)
+	if entrada, ok := s.leerCache(clave); ok {
+		return entrada, nil
+	}
+
+	endpoint, err := construirURL(base, "/lugar", url.Values{
+		"query":  {fmt.Sprintf("Id:%d", id)},
+		"sortby": {"Id"},
+		"order":  {"asc"},
+		"limit":  {"10"},
+	})
+	if err != nil {
+		return false, err
+	}
+
+	registros, err := getAPIList[catalogoRespuesta](ctx, s.Client, endpoint)
+	if err != nil {
+		return false, err
+	}
+
+	for i := range registros {
+		if int64(registros[i].Id) == id && registros[i].Activo {
+			s.guardar(clave, true, s.ttlPositivo)
+			return true, nil
+		}
+	}
+
+	s.guardar(clave, false, s.ttlNegativo)
+	return false, nil
 }
 
 // TipoDocumentoPorCodigo resuelve un tipo de documento activo por su código.

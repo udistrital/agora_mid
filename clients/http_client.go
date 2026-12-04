@@ -66,7 +66,14 @@ func (c HTTPClient) do(
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	if authorization := strings.TrimSpace(c.Authorization); authorization != "" {
+	authorization := ""
+	if value, ok := ctx.Value("Authorization").(string); ok {
+		authorization = strings.TrimSpace(value)
+	}
+	if authorization == "" {
+		authorization = strings.TrimSpace(c.Authorization)
+	}
+	if authorization != "" {
 		req.Header.Set("Authorization", authorization)
 	}
 

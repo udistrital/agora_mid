@@ -39,7 +39,11 @@ func (c *ConsultaProveedorController) Post() {
 			"El servicio de consulta de proveedores no está configurado", nil)
 		return
 	}
-	resultado, err := consultaProveedorReader.Consultar(c.Ctx.Request.Context(), entrada)
+	ctx := c.Ctx.Request.Context()
+	if authorization := c.Ctx.Request.Header.Get("Authorization"); authorization != "" {
+		ctx = context.WithValue(ctx, "Authorization", authorization)
+	}
+	resultado, err := consultaProveedorReader.Consultar(ctx, entrada)
 	if err != nil {
 		responderErrorConsultaProveedor(&c.Controller, err)
 		return
