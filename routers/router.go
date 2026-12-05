@@ -17,6 +17,18 @@ func init() {
 	ns := beego.NewNamespace("/v1",
 		beego.NSNamespace("/proveedores",
 			beego.NSRouter("/natural", &controllers.ProveedorNaturalController{}, "post:Post"),
+			beego.NSRouter("/natural/caracterizacion", &controllers.CaracterizacionNaturalController{}, "post:Post"),
+			beego.NSRouter("/natural/caracterizacion/proveedor/:proveedorId", &controllers.CaracterizacionNaturalController{}, "put:PutPorProveedor"),
+			beego.NSRouter("/natural/caracterizacion/:terceroId", &controllers.CaracterizacionNaturalController{}, "put:Put"),
+			beego.NSRouter("/natural/:terceroId", &controllers.ProveedorNaturalController{}, "put:Put"),
+			beego.NSRouter("/juridica", &controllers.ProveedorJuridicoController{}, "post:Post"),
+			beego.NSRouter("/juridica/caracterizacion", &controllers.CaracterizacionJuridicaController{}, "post:Post"),
+			beego.NSRouter("/juridica/caracterizacion/proveedor/:proveedorId", &controllers.CaracterizacionJuridicaController{}, "put:PutPorProveedor"),
+			beego.NSRouter("/juridica/caracterizacion/:terceroId", &controllers.CaracterizacionJuridicaController{}, "put:Put"),
+			beego.NSRouter("/juridica/:terceroId", &controllers.ProveedorJuridicoController{}, "put:Put"),
+			beego.NSRouter("/cuenta-bancaria", &controllers.ProveedorCuentaBancariaController{}, "post:Post"),
+			beego.NSRouter("/cuenta-bancaria/:terceroId", &controllers.ProveedorCuentaBancariaController{}, "put:Put"),
+			beego.NSRouter("/consulta", &controllers.ConsultaProveedorController{}, "post:Post"),
 		),
 	)
 	beego.AddNamespace(ns)

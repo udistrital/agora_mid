@@ -20,6 +20,30 @@ func fijarHostProveedores(t *testing.T, host string) {
 	}
 }
 
+func TestAplicarAuditoriaProveedor(t *testing.T) {
+	alta := aplicarAuditoriaAlta(map[string]any{}, 15)
+	if idDeRelacion(alta["UsuarioCreacionId"]) != 15 ||
+		idDeRelacion(alta["UsuarioModificacionId"]) != 15 {
+		t.Fatalf("alta sin auditoría completa: %+v", alta)
+	}
+
+	actualizacion := aplicarUsuarioModificacion(
+		map[string]any{"UsuarioCreacionId": 7},
+		15,
+	)
+	if idDeRelacion(actualizacion["UsuarioCreacionId"]) != 7 {
+		t.Fatalf("la actualización no debe cambiar UsuarioCreacionId: %+v", actualizacion)
+	}
+	if idDeRelacion(actualizacion["UsuarioModificacionId"]) != 15 {
+		t.Fatalf("la actualización no actualizó UsuarioModificacionId: %+v", actualizacion)
+	}
+
+	sinCreacion := aplicarUsuarioModificacion(map[string]any{}, 15)
+	if _, existe := sinCreacion["UsuarioCreacionId"]; existe {
+		t.Fatalf("la actualización no debe rellenar UsuarioCreacionId: %+v", sinCreacion)
+	}
+}
+
 // 3.2 / ejemplos GetOne vs GetAll: verbo, ruta y target esperados.
 func TestProveedoresGetOneVsGetAll(t *testing.T) {
 	var rutas []string
