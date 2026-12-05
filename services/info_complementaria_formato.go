@@ -146,7 +146,15 @@ func valorFinalInfoComplementaria(
 	existenteLogico := valorLogicoInfoComplementaria(item.codigo, item.codigoGrupo, existenteRaw)
 	finalLogico := item.dato
 	if esCodigoDireccion(item.codigo) && datoEnvueltoConClave(existenteRaw, "dato") {
-		finalLogico = fusionarDato(existenteLogico, item.dato)
+		nuevoMapa, nuevoEsMapa := item.dato.(map[string]any)
+		esExterior, _ := nuevoMapa["EsExterior"].(bool)
+		if nuevoEsMapa && esExterior {
+			// Una dirección del exterior reemplaza la anterior: no debe
+			// conservar ciudad/vía colombianas de un registro previo.
+			finalLogico = item.dato
+		} else {
+			finalLogico = fusionarDato(existenteLogico, item.dato)
+		}
 	}
 	finalPersistido := valorPersistidoInfoComplementaria(item.codigo, item.codigoGrupo, finalLogico)
 	return finalLogico, finalPersistido

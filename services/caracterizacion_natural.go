@@ -993,9 +993,15 @@ func (s CaracterizacionNaturalService) validarDireccionDian(
 		return errorCaracterizacion(400,
 			fmt.Sprintf("InfoComplementariaTercero[%d].Dato para DIRECCIÓN debe ser un objeto", indice), nil)
 	}
+	esExterior, _ := direccion["EsExterior"].(bool)
 	requeridos := []string{
-		"DepartamentoId", "CiudadId", "ViaId",
-		"DetalleVia", "NumeroCruce", "PlacaPuerta", "Direccion",
+		"PaisId", "Direccion",
+	}
+	if !esExterior {
+		requeridos = []string{
+			"DepartamentoId", "CiudadId", "ViaId",
+			"DetalleVia", "NumeroCruce", "PlacaPuerta", "Direccion",
+		}
 	}
 	for _, campo := range requeridos {
 		valor, existe := direccion[campo]
@@ -2237,8 +2243,10 @@ func proveedorNaturalIgual(
 		if item.valor == nil {
 			continue
 		}
-		existente, _ := registro[item.campo].(bool)
-		if existente != *item.valor {
+		existente, ok := registro[item.campo].(bool)
+		// Un NULL en la base no equivale a false: si el valor entrante es
+		// false, debe persistirse para dejar de ser NULL.
+		if !ok || existente != *item.valor {
 			return false
 		}
 	}
@@ -2271,7 +2279,8 @@ func proveedorNaturalIgual(
 		if item.valor == nil {
 			continue
 		}
-		if idDeRelacion(registro[item.campo]) != *item.valor {
+		// Un NULL no equivale a 0: si el valor entrante es 0, debe guardarse.
+		if registro[item.campo] == nil || idDeRelacion(registro[item.campo]) != *item.valor {
 			return false
 		}
 	}

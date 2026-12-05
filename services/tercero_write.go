@@ -622,8 +622,9 @@ func (s TerceroWriteService) avisoDuplicado(
 }
 
 // construirCuerpo arma el cuerpo anidado que espera el motor. En reutilización
-// de persona natural no se envían nombres ni LugarOrigen para no sobrescribirlos.
-// En persona jurídica, el PUT sí actualiza NombreCompleto y LugarOrigen.
+// de persona natural no se envían nombres para no sobrescribirlos; LugarOrigen
+// sí se actualiza cuando el formulario lo envía. En persona jurídica, el PUT
+// actualiza NombreCompleto y LugarOrigen.
 func (s TerceroWriteService) construirCuerpo(
 	in entradaEscrituraTercero,
 	terceroID int64,
@@ -664,7 +665,7 @@ func (s TerceroWriteService) construirCuerpo(
 		if in.natural != nil && in.natural.FechaNacimiento != nil {
 			basicos["FechaNacimiento"] = *in.natural.FechaNacimiento
 		}
-		if esAlta && in.natural != nil && in.natural.LugarOrigen != nil {
+		if in.natural != nil && in.natural.LugarOrigen != nil {
 			basicos["LugarOrigen"] = *in.natural.LugarOrigen
 		}
 	}

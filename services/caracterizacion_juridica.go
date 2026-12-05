@@ -156,6 +156,7 @@ type planProveedorJuridico struct {
 	procedenciaID             *int64
 	codigoProcedencia         string
 	ciudadOrigenID            *int64
+	limpiarCiudadOrigen       bool
 	paisOrigenID              *int64
 	codigoPostal              *string
 	tipoConformacionID        *int64
@@ -1288,6 +1289,12 @@ func (s CaracterizacionJuridicaService) prepararProveedorJuridico(
 		responsableIca:       in.ResponsableIca,
 		responsableIva:       in.ResponsableIva,
 	}
+	if in.CiudadOrigenId != nil && *in.CiudadOrigenId == 0 {
+		// 0 es el centinela para limpiar la ciudad de origen cuando el
+		// proveedor extranjero no tiene una ciudad seleccionable.
+		plan.ciudadOrigenID = nil
+		plan.limpiarCiudadOrigen = true
+	}
 	if in.CodigoPostal != nil {
 		codigo := strings.TrimSpace(*in.CodigoPostal)
 		if utf8.RuneCountInString(codigo) > maxCodigoPostalJuridico {
@@ -1301,8 +1308,8 @@ func (s CaracterizacionJuridicaService) prepararProveedorJuridico(
 		plan.codigoPostal = &codigo
 	}
 	for nombre, valor := range map[string]*int64{
-		"CiudadOrigenId": in.CiudadOrigenId,
-		"PaisOrigenId":   in.PaisOrigenId,
+		"CiudadOrigenId": plan.ciudadOrigenID,
+		"PaisOrigenId":   plan.paisOrigenID,
 	} {
 		if valor == nil {
 			continue
@@ -1481,19 +1488,26 @@ func (s CaracterizacionJuridicaService) completarOrigenDesdeDireccion(
 			}
 		}
 	}
+	esNacional := plan.juridico != nil && strings.EqualFold(strings.TrimSpace(plan.juridico.codigoProcedencia), "NACIONAL")
 	if plan.juridico.ciudadOrigenID != nil && ciudad > 0 && *plan.juridico.ciudadOrigenID != ciudad {
-		return errorCaracterizacion(400,
-			"ProveedorJuridico.CiudadOrigenId y DIRECCIÓN.CiudadId deben coincidir", nil)
+		if esNacional {
+			return errorCaracterizacion(400,
+				"ProveedorJuridico.CiudadOrigenId y DIRECCIÓN.CiudadId deben coincidir", nil)
+		}
 	}
 	if plan.juridico.paisOrigenID != nil && pais > 0 && *plan.juridico.paisOrigenID != pais {
-		return errorCaracterizacion(400,
-			"ProveedorJuridico.PaisOrigenId y DIRECCIÓN.PaisId deben coincidir", nil)
+		if esNacional {
+			return errorCaracterizacion(400,
+				"ProveedorJuridico.PaisOrigenId y DIRECCIÓN.PaisId deben coincidir", nil)
+		}
 	}
-	if plan.juridico.ciudadOrigenID == nil && ciudad > 0 {
-		plan.juridico.ciudadOrigenID = &ciudad
-	}
-	if plan.juridico.paisOrigenID == nil && pais > 0 {
-		plan.juridico.paisOrigenID = &pais
+	if esNacional {
+		if plan.juridico.ciudadOrigenID == nil && ciudad > 0 {
+			plan.juridico.ciudadOrigenID = &ciudad
+		}
+		if plan.juridico.paisOrigenID == nil && pais > 0 {
+			plan.juridico.paisOrigenID = &pais
+		}
 	}
 	if plan.juridico.ciudadOrigenID != nil {
 		existe, err := s.Base.Catalogos.LugarExiste(ctx, *plan.juridico.ciudadOrigenID)
@@ -1740,6 +1754,9 @@ func aplicarCamposProveedorJuridico(
 	if plan.ciudadOrigenID != nil {
 		payload["CiudadOrigenId"] = *plan.ciudadOrigenID
 	}
+	if plan.limpiarCiudadOrigen {
+		payload["CiudadOrigenId"] = nil
+	}
 	if plan.paisOrigenID != nil {
 		payload["PaisOrigenId"] = *plan.paisOrigenID
 	}
@@ -1785,6 +1802,9 @@ func proveedorJuridicoIgual(
 	if plan.ciudadOrigenID != nil && idDeRelacion(registro["CiudadOrigenId"]) != *plan.ciudadOrigenID {
 		return false
 	}
+	if plan.limpiarCiudadOrigen && idDeRelacion(registro["CiudadOrigenId"]) > 0 {
+		return false
+	}
 	if plan.paisOrigenID != nil && idDeRelacion(registro["PaisOrigenId"]) != *plan.paisOrigenID {
 		return false
 	}
@@ -1812,8 +1832,9 @@ func proveedorJuridicoIgual(
 		if valor == nil {
 			continue
 		}
-		existente, _ := registro[nombre].(bool)
-		if existente != *valor {
+		existente, ok := registro[nombre].(bool)
+		// Un NULL no equivale a false: debe persistirse el valor explícito.
+		if !ok || existente != *valor {
 			return false
 		}
 	}
