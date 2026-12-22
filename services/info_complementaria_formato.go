@@ -24,7 +24,8 @@ func normalizarCodigoInfoComplementaria(valor string) string {
 func esCodigoBooleanoGrupo9(codigo string) bool {
 	switch normalizarCodigoInfoComplementaria(codigo) {
 	case "HIJOS", "CABEZA_FAMILIA", "PERSONAS_A_CARGO", "DECLARANTE_RENTA",
-		"MIGRANTE", "VICTIMA_CONFLICTO", "PERSONA_PEP", "CUENTA_AFC":
+		"MIGRANTE", "VICTIMA_CONFLICTO", "PERSONA_PEP", "CUENTA_AFC",
+		"REINCORPORADO", "PRIMERA_VINCULACIÓN":
 		return true
 	default:
 		return false
