@@ -20,20 +20,22 @@ import (
 )
 
 type escritorFake struct {
-	resultado services.TerceroWriteResult
-	err       error
-	llamado   bool
-	terceroID int64
-	verbo     string
+	resultado     services.TerceroWriteResult
+	err           error
+	llamado       bool
+	terceroID     int64
+	verbo         string
+	authorization string
 }
 
 func (f *escritorFake) EscribirTercero(
-	_ context.Context,
+	ctx context.Context,
 	_ models.RegistroTerceroNatural,
 	terceroID int64,
 	verbo string,
 ) (services.TerceroWriteResult, error) {
 	f.llamado = true
+	f.authorization, _ = ctx.Value("Authorization").(string)
 	f.terceroID = terceroID
 	f.verbo = verbo
 	return f.resultado, f.err
@@ -46,12 +48,19 @@ func TestMain(m *testing.M) {
 }
 
 func peticion(t *testing.T, metodo, ruta, cuerpo string) (int, map[string]any) {
+	return peticionConAuthorization(t, metodo, ruta, cuerpo, "")
+}
+
+func peticionConAuthorization(t *testing.T, metodo, ruta, cuerpo, authorization string) (int, map[string]any) {
 	t.Helper()
 	r, err := http.NewRequest(metodo, ruta, strings.NewReader(cuerpo))
 	if err != nil {
 		t.Fatalf("creando petición: %v", err)
 	}
 	r.Header.Set("Content-Type", "application/json")
+	if authorization != "" {
+		r.Header.Set("Authorization", authorization)
+	}
 	w := httptest.NewRecorder()
 	beego.BeeApp.Handlers.ServeHTTP(w, r)
 	var resp map[string]any
@@ -202,5 +211,21 @@ func TestPutNaturalRechazaTerceroIdInvalido(t *testing.T) {
 	}
 	if fake.llamado {
 		t.Error("no debe invocar el servicio con un id inválido")
+	}
+}
+
+func TestPostNaturalPropagaAuthorizationAlServicio(t *testing.T) {
+	const authorization = "Bearer token-prueba-87"
+	fake := &escritorFake{resultado: resultadoFake()}
+	controllers.ConfigurarTerceroWriteService(fake)
+
+	code, resp := peticionConAuthorization(
+		t, http.MethodPost, "/v1/proveedores/natural", cuerpoNatural, authorization,
+	)
+	if code != http.StatusCreated {
+		t.Fatalf("code = %d; resp=%v", code, resp)
+	}
+	if fake.authorization != authorization {
+		t.Errorf("Authorization recibido = %q; se esperaba %q", fake.authorization, authorization)
 	}
 }

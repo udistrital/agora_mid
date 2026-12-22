@@ -78,6 +78,19 @@ func (f *crudTercerosFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"Id": id, "Activo": true, "CodigoAbreviacion": codigo,
 		})
 
+	case r.Method == http.MethodGet && r.URL.Path == "/lugar":
+		consulta := strings.TrimPrefix(r.URL.Query().Get("query"), "Id:")
+		id, _ := strconv.Atoi(consulta)
+
+		if id == 9999 {
+			_ = json.NewEncoder(w).Encode([]map[string]any{})
+			return
+		}
+
+		_ = json.NewEncoder(w).Encode([]map[string]any{{
+			"Id": id, "Activo": true, "Nombre": "Lugar",
+		}})
+
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/v1/lugar/"):
 		id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/v1/lugar/"))
 		if id == 9999 {

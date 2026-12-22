@@ -30,13 +30,28 @@ func servidorCatalogoPrueba(
 			return
 		}
 
-		id, _ := strconv.Atoi(strings.TrimPrefix(strings.TrimPrefix(
-			r.URL.Path, "/v1/tipo_documento/"), "/v1/lugar/"))
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+
+		if strings.HasPrefix(r.URL.Path, "/v1/tipo_documento/") {
+			id, _ := strconv.Atoi(strings.TrimPrefix(
+				r.URL.Path,
+				"/v1/tipo_documento/",
+			))
+
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"Id":     id,
+				"Activo": activo,
+			})
+			return
+		}
+
+		consulta := strings.TrimPrefix(r.URL.Query().Get("query"), "Id:")
+		id, _ := strconv.Atoi(consulta)
+
+		_ = json.NewEncoder(w).Encode([]map[string]any{{
 			"Id":     id,
 			"Activo": activo,
-		})
+		}})
 	}))
 	t.Cleanup(servidor.Close)
 	return servidor, &llamadas

@@ -16,20 +16,22 @@ import (
 )
 
 type escritorJuridicoFake struct {
-	resultado services.TerceroWriteResult
-	err       error
-	llamado   bool
-	terceroID int64
-	verbo     string
+	resultado     services.TerceroWriteResult
+	err           error
+	llamado       bool
+	terceroID     int64
+	verbo         string
+	authorization string
 }
 
 func (f *escritorJuridicoFake) EscribirTerceroJuridico(
-	_ context.Context,
+	ctx context.Context,
 	_ models.RegistroTerceroJuridico,
 	terceroID int64,
 	verbo string,
 ) (services.TerceroWriteResult, error) {
 	f.llamado = true
+	f.authorization, _ = ctx.Value("Authorization").(string)
 	f.terceroID = terceroID
 	f.verbo = verbo
 	return f.resultado, f.err
@@ -347,5 +349,21 @@ func TestPostJuridicaNormalizaFKs(t *testing.T) {
 	}
 	if _, ok := ident["TerceroId"].(map[string]any); !ok {
 		t.Errorf("TerceroId debe ser objeto: %+v", ident["TerceroId"])
+	}
+}
+
+func TestPostJuridicaPropagaAuthorizationAlServicio(t *testing.T) {
+	const authorization = "Bearer token-prueba-87"
+	fake := &escritorJuridicoFake{resultado: resultadoJuridicoFake()}
+	controllers.ConfigurarTerceroJuridicoWriteService(fake)
+
+	code, resp := peticionConAuthorization(
+		t, http.MethodPost, "/v1/proveedores/juridica", cuerpoJuridico, authorization,
+	)
+	if code != http.StatusCreated {
+		t.Fatalf("code = %d; resp=%v", code, resp)
+	}
+	if fake.authorization != authorization {
+		t.Errorf("Authorization recibido = %q; se esperaba %q", fake.authorization, authorization)
 	}
 }
